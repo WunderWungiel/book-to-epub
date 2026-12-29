@@ -23,7 +23,7 @@ OCR errors to look for: look-alike letters (`rn`/`m`, `cz`/`ez`, `l`/`I`/`1`/`ł
 ("sity" for "siły"), words split or run together, lost or invented punctuation, stray characters
 from page decorations, a paragraph wrongly split in two, or two speakers run together.
 
-Dashes: this edition uses `—` for dialogue and its asides and `–` inside narration. Do not swap them unless
+Dashes follow the edition. Ask the lead for examples from the source. Do not swap them unless
 the wrong one is plainly used.
 
 Not errors: dialect, slang, invented words, jokes, deliberately misspelt letters or messages,

@@ -65,4 +65,13 @@ class T(unittest.TestCase):
         led = [e for e in LEDGER if e.op != 'link_note']; self.blocks = apply(SRC, led); self.make()
         self.assertTrue(any('b00003' in x for x in verify(SRC, led, self.out)))
 
+
+    def test_unattributed_scan(self):
+        meta = {k: META[k] for k in ('title', 'language')}
+        build(self.blocks, meta, None, self.out)
+        with zipfile.ZipFile(self.out) as book:
+            self.assertNotIn(b'dc:creator', book.read('OEBPS/content.opf'))
+            for page in ('title', 'copyright'):
+                self.assertNotIn(b'None', book.read(f'OEBPS/{page}.xhtml'))
+
 if __name__ == '__main__': unittest.main()

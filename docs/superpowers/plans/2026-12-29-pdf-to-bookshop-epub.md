@@ -108,7 +108,7 @@ Under `.claude/skills/book-to-epub/`:
 - [ ] Write `work/tmk/zmiany.md`, a readable list of every wording change. User reviews the book.
 
 ### Task 8: The skill
-- [ ] Write SKILL.md (under 500 lines) and the references from what Tasks 1 to 7 taught, following skill-creator. Triggers on Polish and English requests ("zrób mi z tego EPUB").
-- [ ] `scans.md`: check pdf-craft's current documentation, and when to use it instead of the text route. Local OCR must be tried on this machine before the skill claims it works.
-- [ ] Three small evals: OCR-damaged chapter with a witness; a chapter from a clean-text PDF (volume 13); five pages rendered to images as a scan. Run each with and without the skill and open skill-creator's viewer for the user.
-- [ ] Revise from feedback, rerun, commit.
+- [x] Write SKILL.md (under 500 lines) and the references from what Tasks 1 to 7 taught, following skill-creator. Triggers on Polish and English requests ("zrób mi z tego EPUB").
+- [x] `scans.md`: check pdf-craft's current documentation, and when to use it instead of the text route. Local OCR must be tried on this machine before the skill claims it works.
+- [x] Three small evals: OCR-damaged chapter with a witness; a chapter from a clean-text PDF (volume 13); five pages rendered to images as a scan. Run each with and without the skill and open skill-creator's viewer for the user.
+- [x] Revise from feedback, rerun, commit.

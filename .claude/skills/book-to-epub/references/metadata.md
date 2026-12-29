@@ -2,7 +2,8 @@
 
 `meta.json` maps a field to `{"value", "source", "label"?}`. Fields: `title subtitle author language publisher
 series series_index description isbn`; lists `imprint` (lines of the copyright page, with `label`) and `plates`
-(full-page pictures: `file alt source`). `title`, `author` and `language` are required.
+(full-page pictures: `file alt source`). `title` and `language` are required. Omit an unconfirmed author.
+For an unidentified excerpt, use the PDF title or filename stem as a working title and disclose that choice.
 
 **First find out which edition the text is.** Page numbers, the printed contents, the list of earlier volumes and
 the adverts at the back narrow it down. An ISBN or an editor's name belongs to one edition: never take it from

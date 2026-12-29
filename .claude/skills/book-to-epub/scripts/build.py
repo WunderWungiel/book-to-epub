@@ -23,7 +23,7 @@ def check_meta(meta):
     entries += [(f'{k}[{i}]', v) for k in ('imprint', 'plates') for i, v in enumerate(meta.get(k, []))]
     bad = [k for k, v in entries if not v.get('source')]
     if bad: raise MetaError('no source given for: ' + ', '.join(bad))
-    for k in ('title', 'author', 'language'):
+    for k in ('title', 'language'):
         if k not in meta: raise MetaError(f'missing: {k}')
 
 def page(title, body, lang, cls='', kind=''):
@@ -68,7 +68,8 @@ def build(blocks, meta, cover, out):
     val = lambda k: meta[k]['value'] if k in meta else None
     lang = val('language'); W = WORDS.get(lang, WORDS['en'])
     full = val('title') + (' ' + val('subtitle') if val('subtitle') else '')
-    uid = 'urn:uuid:' + str(uuid.uuid5(uuid.NAMESPACE_URL, f"{val('author')}/{full}"))
+    author = val('author') or ''
+    uid = 'urn:uuid:' + str(uuid.uuid5(uuid.NAMESPACE_URL, f"{author}/{full}"))
     files, spine, nav = {}, [], []
     def add(name, body, label=None, in_nav=True, **k):
         files[name] = page(label or full, body, lang, **k); spine.append(name)
@@ -78,7 +79,8 @@ def build(blocks, meta, cover, out):
         images = {'images/cover' + Path(cover).suffix.lower().replace('.jpeg', '.jpg'): Path(cover)}
         with Image.open(cover) as im: size = im.size
         add('cover.xhtml', f'<div class="cover"><img src="{next(iter(images))}" alt="{esc(W["cover"])}: {esc(full)}" width="{size[0]}" height="{size[1]}"/></div>', W['cover'], cls='cover', kind='cover')
-    tp = [f'<p class="author">{esc(val("author"))}</p>', f'<p class="title">{esc(val("title"))}</p>']
+    tp = [f'<p class="title">{esc(val("title"))}</p>']
+    if author: tp.insert(0, f'<p class="author">{esc(author)}</p>')
     if val('subtitle'): tp.append(f'<p class="subtitle">{esc(val("subtitle"))}</p>')
     if val('publisher'): tp.append(f'<p class="publisher">{esc(val("publisher"))}</p>')
     add('title.xhtml', '<section class="titlepage" epub:type="titlepage">' + '\n'.join(tp) + '</section>', W['title'])
@@ -89,7 +91,8 @@ def build(blocks, meta, cover, out):
     if front:
         add('series.xhtml', '<section class="series">' + '\n'.join(f'<p id="{b.id}">{b.text}</p>' for b in front) + '</section>', W['series'], in_nav=False)
     rows = [meta['isbn']] if 'isbn' in meta else []
-    imprint = [f'<p>{esc(val("author"))}<br/><i>{esc(full)}</i></p>']
+    byline = esc(author) + '<br/>' if author else ''
+    imprint = [f'<p>{byline}<i>{esc(full)}</i></p>']
     imprint += [f'<p>{esc(r["label"]) + ": " if r.get("label") else ""}{esc(r["value"])}</p>' for r in [*meta.get('imprint', []), *rows]]
     add('copyright.xhtml', '<section class="imprint" epub:type="copyright-page">' + '\n'.join(imprint) + '</section>', W['imprint'], in_nav=False)
     ded = [b for b in blocks if b.type == 'dedication']
@@ -107,10 +110,11 @@ def build(blocks, meta, cover, out):
     files['toc.ncx'] = (f'<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="{lang}"><head><meta name="dtb:uid" content="{uid}"/></head>'
                         f'<docTitle><text>{esc(full)}</text></docTitle><navMap>\n{points}\n</navMap></ncx>')
     mime = {'.jpg': 'image/jpeg', '.png': 'image/png', '.jpeg': 'image/jpeg'}
-    parts = val('author').split()
     md = [f'<dc:identifier id="uid">{uid}</dc:identifier>', f'<dc:title>{esc(full)}</dc:title>',
-          f'<dc:creator id="aut">{esc(val("author"))}</dc:creator><meta refines="#aut" property="role" scheme="marc:relators">aut</meta><meta refines="#aut" property="file-as">{esc(parts[-1] + ", " + " ".join(parts[:-1]) if len(parts) > 1 else parts[0])}</meta>',
           f'<dc:language>{lang}</dc:language>', f'<meta property="dcterms:modified">{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}</meta>'] + (['<meta name="cover" content="cover-img"/>'] if cover else [])
+    if author:
+        parts = author.split()
+        md.append(f'<dc:creator id="aut">{esc(author)}</dc:creator><meta refines="#aut" property="role" scheme="marc:relators">aut</meta><meta refines="#aut" property="file-as">{esc(parts[-1] + ", " + " ".join(parts[:-1]) if len(parts) > 1 else parts[0])}</meta>')
     if val('publisher'): md.append(f'<dc:publisher>{esc(val("publisher"))}</dc:publisher>')
     if val('description'): md.append(f'<dc:description>{esc(val("description"))}</dc:description>')
     if 'isbn' in meta: md.append(f'<dc:source>ISBN {esc(val("isbn"))}</dc:source>')
