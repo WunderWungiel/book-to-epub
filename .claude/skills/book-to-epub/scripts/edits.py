@@ -6,7 +6,8 @@ extracted source must reproduce the finished text exactly.
   set_type    old type -> new type
   link_note   like replace: old is the marker, new is {{note:ID}}
 
-Usage: python3 -I edits.py apply SOURCE.jsonl OUT.jsonl LEDGER.jsonl..."""
+Usage: python3 -I edits.py apply SOURCE.jsonl OUT.jsonl LEDGER.jsonl...
+       python3 -I edits.py subst BOOK.jsonl LEDGER_OUT.jsonl WRONG=RIGHT..."""
 import json, re, sys
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
@@ -65,6 +66,15 @@ def apply(blocks, edits):
     for e in edits: s.apply(e)
     return s.result()
 
+def substitute(blocks, words):
+    """The same misreading everywhere: whole-word replacement, one edit per block."""
+    rx = re.compile(r'\b(' + '|'.join(map(re.escape, words)) + r')\b'); out = []
+    for b in blocks:
+        t = rx.sub(lambda m: words[m[0]], b.text)
+        if b.type != 'junk' and t != b.text:
+            out.append(Edit('replace', b.id, b.text, t, 'repeated misreading: ' + ', '.join(sorted(set(rx.findall(b.text)))), 'lead'))
+    return out
+
 def load_edits(*paths):
     out = []
     for p in paths:
@@ -76,4 +86,7 @@ def save_edits(path, edits):
         for e in edits: f.write(json.dumps(asdict(e), ensure_ascii=False) + '\n')
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'subst':
+        e = substitute(load(sys.argv[2]), dict(a.split('=', 1) for a in sys.argv[4:]))
+        save_edits(sys.argv[3], e); print(len(e), 'blocks changed'); sys.exit()
     out = apply(load(sys.argv[2]), load_edits(*sys.argv[4:])); save(sys.argv[3], out); print(len(out), 'blocks')

@@ -28,6 +28,14 @@ class ItalicPunctuation(unittest.TestCase):
         o = B('A <i>x</i> on: Co robię? Nic.'); w = B('A x on: <i>Co robię?</i> Nic.')
         self.assertEqual(apply(o, italics(o, w))[0].text, 'A <i>x</i> on: <i>Co robię?</i> Nic.')
 
+class Breaks(unittest.TestCase):
+    def test_lost_break_is_reported(self):
+        from witness import lost_breaks
+        A, C, D = 'Ala ma dużego kota w domu.', 'Potem wszyscy poszli spać do pokoju.', 'Rano znowu padał deszcz ze śniegiem.'
+        o = B(A, 'i', C, D); w = B(A, '***', C, '***', D)
+        self.assertEqual(lost_breaks(o, w), [('b00001', 'b00003', ['b00002']), ('b00003', 'b00004', [])])
+        o[1] = Block('b00002', 'break', '* * *', 'x'); self.assertEqual(lost_breaks(o, w), [('b00003', 'b00004', [])])
+
 class Packets(unittest.TestCase):
     def test_every_block_once_with_context(self):
         bs = B(*[f'słowo{i} dwa trzy cztery pięć' for i in range(50)]); bs[3] = Block('b00004', 'junk', '7', 'x')

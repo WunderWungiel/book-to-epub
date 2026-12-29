@@ -28,6 +28,19 @@ class T(unittest.TestCase):
         self.assertEqual(out[1].type, 'para'); self.assertIn('Marker*', out[0].text)
         self.assertTrue(any('note without' in x for x in r))
 
+    def test_page_scanned_twice(self):
+        page = [f'Zdanie numer {w} opowiada o czymś zupełnie innym niż poprzednie.' for w in 'jeden dwa trzy cztery pięć sześć siedem'.split()]
+        again = [page[0].replace('Zdanie', 'Zdame'), *page[1:]]
+        tail = 'Potem chłopcy poszli do domu na obiad i już nic się nie działo, bo zapadł wieczór i wszyscy poszli spać, a rano zaczęło się od nowa.'
+        out, r = run('Aaa.', '9', 'Bbb.', '10', *page, '11', 'łM ¿Ś', *again, '11', *page, '* łM', *page, tail, '13', 'Ccc.', '14')
+        self.assertEqual([t for _, t in live(out)], ['Aaa.', 'Bbb.', *page, tail, 'Ccc.'])
+        self.assertTrue(any('Zdanie → Zdame' in x for x in r))
+
+    def test_similar_pages_are_kept(self):
+        a = [f'Drzwi numer {n} były zamknięte.' for n in range(20)]; b = [f'Okno pokoju {n} ktoś otworzył szeroko.' for n in range(20)]
+        out, _ = run('A.', '1', *a, '2', *b, '3', 'C.', '4', 'D.', '5')
+        self.assertEqual(len(live(out)), 43)
+
     def test_split_words(self):
         out, r = run('Dał Felixo-wi SMS-a i Half-Life z 198-46a oraz Jelcz-Berliet, nąj-chudszych. Miał szaro-granatową i szarą granatową.',
                      'Felixowi SMSa szarogranatową szaro granatową szaro granatową')

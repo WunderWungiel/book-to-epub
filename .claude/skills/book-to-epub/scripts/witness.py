@@ -1,6 +1,7 @@
 """Compare a book with a second copy of it. The second copy points at suspicious
 places; it never supplies wording by itself, because it may be another edition.
-Usage: python3 -I witness.py italics BOOK.jsonl WITNESS.jsonl LEDGER_OUT.jsonl"""
+Usage: python3 -I witness.py italics BOOK.jsonl WITNESS.jsonl LEDGER_OUT.jsonl
+       python3 -I witness.py breaks BOOK.jsonl WITNESS.jsonl"""
 import re, sys
 from bisect import bisect_left
 from collections import Counter, namedtuple
@@ -80,5 +81,26 @@ def italics(blocks, wit):
         if t != blocks[n].text: out.append(Edit('replace', blocks[n].id, blocks[n].text, t, 'italics from the second copy', 'witness'))
     return out
 
+def lost_breaks(blocks, wit):
+    """Scene breaks the second copy has and ours lacks: (block before, block after, blocks between)."""
+    A, B, ops = _ops(blocks, wit); same, out = {}, []
+    for tag, i1, i2, j1, j2 in ops:
+        if tag == 'equal': same.update(zip(range(j1, j2), range(i1, i2)))
+    first, last = {}, {}
+    for j, t in enumerate(B): first.setdefault(t.block, j); last[t.block] = j
+    for n, b in enumerate(wit):
+        if not re.fullmatch(r'[*\s]{3,}', b.text) or n - 1 not in last or n + 1 not in first: continue
+        before = next((same[j] for j in range(last[n - 1], first[n - 1] - 1, -1) if j in same), None)
+        after = next((same[j] for j in range(first[n + 1], last[n + 1] + 1) if j in same), None)
+        if before is None or after is None: continue
+        x, y = A[before].block, A[after].block
+        if x < y and not any(q.type in ('break', 'chapter') for q in blocks[x:y + 1]):
+            out.append((blocks[x].id, blocks[y].id, [q.id for q in blocks[x + 1:y] if q.type != 'junk']))
+    return out
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'breaks':
+        bs = load(sys.argv[2]); at = {b.id: b.text for b in bs}
+        for x, y, mid in lost_breaks(bs, load(sys.argv[3])): print(x, '…' + at[x][-60:], '||', [(m, at[m][:40]) for m in mid], '||', y, at[y][:60])
+        sys.exit()
     e = italics(load(sys.argv[2]), load(sys.argv[3])); save_edits(sys.argv[4], e); print(len(e), 'blocks with recovered italics')

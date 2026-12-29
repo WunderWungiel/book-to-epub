@@ -16,6 +16,11 @@ class T(unittest.TestCase):
     def test_broken_markup_is_rejected(self):
         for new in ['<b>x</b>', '<i>x', 'a & b', '</i>x<i>']:
             with self.assertRaises(EditError): apply(B, [Edit('replace', 'b1', 'ala', new)])
+    def test_substitute_whole_words_only(self):
+        from edits import substitute
+        bs = [Block('b1', 'para', 'Felbc i Felbca, Felbc. Felbcowy', 'x'), Block('b2', 'junk', 'Felbc', 'x'), Block('b3', 'para', 'nic', 'x')]
+        e = substitute(bs, {'Felbc': 'Felix'})
+        self.assertEqual(len(e), 1); self.assertEqual(apply(bs, e)[0].text, 'Felix i Felbca, Felix. Felbcowy')
     def test_save_load(self):
         p = helpers.tmp() / 'e.jsonl'; e = [Edit('replace', 'b1', 'ala', 'Ala', 'literówka', 'ja')]
         save_edits(p, e); self.assertEqual(load_edits(p), e)

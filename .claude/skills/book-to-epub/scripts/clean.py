@@ -2,6 +2,7 @@
 Usage: python3 -I clean.py SOURCE.jsonl LEDGER_OUT.jsonl REPORT_OUT.txt [WITNESS.jsonl]"""
 import re, sys
 from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blocks import load, plain
@@ -28,6 +29,30 @@ def page_numbers(blocks):
             and any(j in chain and abs(c[j][1] - c[i][1]) <= 1 for j in (i - 1, i + 1))}
     return {c[i][0] for i in chain | near}
 
+def repeated_pages(blocks, pages):
+    """Find pages that were scanned twice. Yields (kept ids, dropped ids, word differences)."""
+    words = lambda bs: [w for b in bs for w in re.findall(r'\w+', plain(b.text))]
+    noise = lambda b: not re.search(r'[^\W\d_]{3}', b.text)
+    page, i = [], 0
+    while i < len(blocks):
+        if blocks[i].id not in pages: page.append(blocks[i]); i += 1; continue
+        P = words(page); i += 1
+        while len(P) >= 40:     # shorter pages are too easily alike
+            start = i
+            while start < len(blocks) and start < i + 3 and noise(blocks[start]) and blocks[start].id not in pages: start += 1
+            best, S, k = (0, None), [], start
+            while k < len(blocks) and blocks[k].id not in pages and len(S) < 1.25 * len(P):
+                S += words([blocks[k]]); k += 1
+                if len(S) > .8 * len(P):
+                    m = SequenceMatcher(None, P, S, autojunk=False); best = max(best, (m.ratio(), k), key=lambda x: x[0])
+            if best[0] < .8: break
+            S = words(blocks[start:best[1]])
+            diff = [f"{' '.join(P[a:b])} → {' '.join(S[c:d])}" for t, a, b, c, d in SequenceMatcher(None, P, S, autojunk=False).get_opcodes() if t != 'equal']
+            yield page, blocks[i:best[1]], diff
+            i = best[1]
+            if i < len(blocks) and blocks[i].id in pages: i += 1
+        page = []
+
 def joinable(word, V):
     """True when the hyphen is a leftover line break; None when unsure."""
     parts = word.split('-')
@@ -48,7 +73,11 @@ def clean(blocks, witness=()):
     def cur(id): return s.blocks[s.at[id]]
     ids = [b.id for b in blocks]
 
-    for id in sorted(page_numbers(blocks)): do('set_type', id, 'para', 'junk', 'page number')
+    pages = page_numbers(blocks)
+    for id in sorted(pages): do('set_type', id, 'para', 'junk', 'page number')
+    for kept, dropped, diff in repeated_pages(blocks, pages):
+        for b in dropped: do('set_type', b.id, 'para', 'junk', 'page scanned twice')
+        report.append(f'{kept[0].id}: this page was scanned twice (copy {dropped[0].id}-{dropped[-1].id} dropped); the copy differs: ' + (' | '.join(diff) or 'nowhere'))
     for id in ids:
         t = cur(id).text
         if cur(id).type != 'para': continue
