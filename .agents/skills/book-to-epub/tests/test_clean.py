@@ -10,6 +10,23 @@ def run(*texts, witness=()):
 def live(bs): return [(b.type, b.text) for b in bs if b.type != 'junk']
 
 class T(unittest.TestCase):
+    def test_out_of_sequence_story_number(self):
+        out, _ = run('36', '37', 'Wynik to:', '36', '38', '39')
+        self.assertEqual(live(out), [('para', 'Wynik to:'), ('para', '36')])
+
+    def test_three_pages_separated_by_prose(self):
+        out, _ = run('A.', '36', 'B.', '37', 'C.', '38')
+        self.assertEqual([b.text for b in out if b.type == 'junk'], ['36', '37', '38'])
+
+    def test_compound_across_block_boundary(self):
+        out, _ = run('Wysłał SMS-', 'a do mamy.')
+        self.assertEqual(live(out), [('para', 'Wysłał SMS-a do mamy.')])
+
+    def test_note_in_opening_sentence(self):
+        out, _ = run('Miał auto*', '* auto - samochód', 'na podwórku.', 'słowo ' * 14)
+        self.assertEqual(out[0].text, 'Miał auto{{note:b00002}} na podwórku.')
+
+
     def test_page_numbers(self):
         out, _ = run('Tekst jeden.', '36', 'Wynik to:', '7', 'Tekst dwa.', '37', 'Tekst trzy.', '38', 'Tekst cztery.', '39', 'Koniec.')
         self.assertEqual([b.text for b in out if b.type == 'junk'], ['36', '37', '38', '39'])

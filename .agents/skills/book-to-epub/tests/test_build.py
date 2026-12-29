@@ -15,6 +15,11 @@ META = {'title': {'value': 'A & B <x>', 'source': 'okładka'}, 'author': {'value
         'language': {'value': 'pl', 'source': 'tekst'}, 'isbn': {'value': '83-921466-2-X', 'label': 'ISBN (wydanie pierwsze)', 'source': 'http://x'}}
 
 class T(unittest.TestCase):
+    def test_invalid_language_cannot_break_xml(self):
+        with self.assertRaises(MetaError):
+            self.make({**META, 'language': {'value': 'pl & en', 'source': 'text'}})
+
+
     def setUp(self):
         from PIL import Image
         self.d = helpers.tmp(); self.cover = self.d / 'c.jpg'; Image.new('RGB', (600, 900), 'navy').save(self.cover)

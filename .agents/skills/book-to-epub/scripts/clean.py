@@ -23,12 +23,21 @@ def page_numbers(blocks):
     best = []   # (chain length, previous index)
     for i, (_, n) in enumerate(c):
         best.append(max(((best[j][0] + 1, j) for j in range(i) if 0 < n - c[j][1] <= MAX_STEP), default=(1, None)))
-    if not best or max(x[0] for x in best) < MIN_PAGES: return set()
+    if not best: return set()
     i = max(range(len(best)), key=lambda k: best[k][0]); chain = set()
     while i is not None: chain.add(i); i = best[i][1]
-    # a page number misread or printed twice sits right beside its neighbours
+    if len(chain) < MIN_PAGES:
+        # Three consecutive pages need intervening prose to rule out a countdown.
+        if len(chain) != 3: return set()
+        positions = {b.id: i for i, b in enumerate(blocks)}
+        first, middle, last = sorted(chain)
+        for left, right in ((first, middle), (middle, last)):
+            if c[right][1] != c[left][1] + 1: return set()
+            between = blocks[positions[c[left][0]] + 1:positions[c[right][0]]]
+            if not any(re.search(r'[^\W\d_]', b.text) for b in between): return set()
+    # Only an exact adjacent duplicate can extend the chain.
     near = {i for i in range(len(c)) if i not in chain
-            and any(j in chain and abs(c[j][1] - c[i][1]) <= 1 for j in (i - 1, i + 1))}
+            and any(j in chain and c[j][1] == c[i][1] for j in (i - 1, i + 1))}
     return {c[i][0] for i in chain | near}
 
 def repeated_pages(blocks, pages):
@@ -132,13 +141,19 @@ def clean(blocks, witness=()):
 
     # sentences broken by a page end, a note or a stray paragraph break
     story = next((k for k, b in enumerate(blocks) if len(b.text.split()) > 12), 0)   # titles and dedications come before it
-    for id in ids[story:]:
+    for pos, id in enumerate(ids):
         while id in s.at and cur(id).type in ('para', 'note'):
             i = s.at[id]; b = s.blocks[i]; j = s.next_text(i)
             if b.type == 'note' or j is None or len(b.text) < 4: break
             nxt = s.blocks[j].text; gap = any(x and x.type in ('junk', 'note') for x in s.blocks[i + 1:j])
+            if pos < story and not gap: break
             key = ' '.join(re.findall(r'\w+', plain(b.text).lower())[-3:] + re.findall(r'\w+', plain(nxt).lower())[:3])
-            if re.search(r'[^\W\d_]-$', b.text) and nxt[:1].islower(): do('merge_next', id, '-', '', 'word split across a break')
+            left = re.search(r'(\w+)-$', b.text)
+            right = re.match(r'\w+', nxt)
+            if left and right and nxt[:1].islower():
+                word = left[1] + '-' + right[0]
+                keep = joinable(word, V) is False
+                do('merge_next', id, '' if keep else '-', '', 'hyphenated compound' if keep else 'word split across a break')
             elif nxt[:1].islower() and (re.search(r'[^\W\d_]$', b.text) or re.search(r'[,;—*}]$', b.text) and (gap or key in wit)):
                 do('merge_next', id, '', ' ', 'sentence split across a break')
             else: break

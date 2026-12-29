@@ -5,6 +5,12 @@ from edits import Edit, EditError, apply, load_edits, save_edits
 
 B = [Block('b1', 'para', 'ala ma kota i kota', 'x'), Block('b2', 'junk', '7', 'x'), Block('b3', 'para', 'oraz psa', 'x')]
 class T(unittest.TestCase):
+    def test_overlapping_matches_are_ambiguous(self):
+        for op in ('replace', 'split_before', 'link_note'):
+            with self.subTest(op=op), self.assertRaises(EditError):
+                apply([Block('b1', 'para', 'xaaa', 'x')], [Edit(op, 'b1', 'aa', 'X')])
+
+
     def test_missing_duplicate_and_unknown_are_rejected(self):
         for e in [Edit('replace', 'b1', 'psa', 'x'), Edit('replace', 'b1', 'kota', 'x'), Edit('replace', 'b9', 'a', 'x'),
                   Edit('replace', 'b1', '', 'x'), Edit('zmyślone', 'b1', '', ''), Edit('merge_next', 'b3', '', ' '), Edit('set_type', 'b1', 'note', 'junk')]:

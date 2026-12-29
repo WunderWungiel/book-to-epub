@@ -26,6 +26,9 @@ def check_meta(meta):
     for k in ('title', 'language'):
         if k not in meta: raise MetaError(f'missing: {k}')
 
+    if not re.fullmatch(r'[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*', meta['language']['value']):
+        raise MetaError('expected a language tag such as pl or en-GB')
+
 def page(title, body, lang, cls='', kind=''):
     k = f' epub:type="{kind}"' if kind else ''; c = f' class="{cls}"' if cls else ''
     return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'

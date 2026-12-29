@@ -31,6 +31,14 @@ def well_formed(t):
     bare = re.sub(r'<i>(?:(?!</?i>).)*</i>', lambda m: m[0][3:-4], t)
     return not re.search(r'[<>]|&(?!(amp|lt|gt);)', bare)
 
+def unique_index(text, edit):
+    start = text.find(edit.old)
+    if not edit.old or start < 0:
+        raise EditError(f'old text missing: {edit}')
+    if text.find(edit.old, start + 1) >= 0:
+        raise EditError(f'old text occurs more than once: {edit}')
+    return start
+
 class State:
     def __init__(self, blocks):
         self.blocks = list(blocks)
@@ -46,8 +54,7 @@ class State:
         if e.id not in self.at: raise EditError(f'no such block: {e}')
         i = self.at[e.id]; b = self.blocks[i]
         if e.op in ('replace', 'link_note'):
-            n = b.text.count(e.old) if e.old else 0
-            if n != 1: raise EditError(f'old text occurs {n} times: {e}')
+            unique_index(b.text, e)
             t = b.text.replace(e.old, e.new)
         elif e.op == 'merge_next':
             j = self.next_text(i)
@@ -60,7 +67,7 @@ class State:
             if b.id + 'x' in self.at: raise EditError(f'there is already a break: {e}')
             self.blocks.insert(i + 1, Block(b.id + 'x', 'break', '* * *', b.src)); self._reindex(); return
         elif e.op == 'split_before':
-            k = b.text.find(e.old) if e.old and b.text.count(e.old) == 1 else 0
+            k = unique_index(b.text, e)
             a, z = b.text[:k].rstrip(), b.text[k:]
             if not a or b.id + 's' in self.at or not (well_formed(a) and well_formed(z)): raise EditError(f'cannot split: {e}')
             self.blocks[i:i + 1] = [replace(b, text=a), Block(b.id + 's', b.type, z, b.src)]; self._reindex(); return
