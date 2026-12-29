@@ -26,7 +26,7 @@
 5. `&`, `<` and quotes in text or metadata: escaped, valid XHTML. (Task 4)
 
 ## Files
-Under `.claude/skills/book-to-epub/`:
+Under `.agents/skills/book-to-epub/`:
 - `SKILL.md`: workflow and decisions
 - `scripts/blocks.py`: block type, JSONL load/save
 - `scripts/triage.py`: classify a source
@@ -95,9 +95,9 @@ Under `.claude/skills/book-to-epub/`:
 
 ### Task 6: Correct the first book
 - [ ] Extract, clean, compare with the PDF, recover italics, make about 24 packets.
-- [ ] Pilot with one packet: propose, check, read every accepted and rejected edit myself to see whether Sonnet checking is good enough, and fix the prompts before spending on the rest.
-- [ ] Round 1: one Sonnet agent per packet proposes edits as JSON lines; a separate, fresh Sonnet agent accepts or rejects each with a reason, checking both sources and without seeing the proposer's confidence.
-- [ ] Round 2: fresh Sonnet agents proofread the corrected text for what was missed; fresh Sonnet checkers again. All proofreading agents are Sonnet (user decision).
+- [ ] Pilot with one packet: propose, check, read every accepted and rejected edit myself to see whether the selected model checks edits reliably, and fix the prompts before spending on the rest.
+- [ ] Round 1: one proposer per packet proposes edits as JSON lines; a fresh checker accepts or rejects each with a reason, checking both sources and without seeing the proposer's confidence.
+- [ ] Round 2: fresh proposers proofread the corrected text for what was missed; fresh checkers again. Both roles use the selected proofreading model.
 - [ ] I decide disputes using both sources; what remains unclear goes to the user in one list.
 - [ ] Stop after round 2 if it finds fewer than 1 real error per 2,000 words; otherwise run one more round.
 

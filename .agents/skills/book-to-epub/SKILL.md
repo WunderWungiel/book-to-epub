@@ -71,7 +71,11 @@ For a Polish book read `references/polish-typography.md` before judging dashes, 
 ## 4. Proofread
 Scripts and word lists miss real-word errors ("sity" for "siły"), so the text has to be read.
 Tell the user roughly how many agent runs it takes (about 2 per 5,500 words per round) before you
-start, and use the model they prefer; a mid-tier model has been reliable here.
+start. Respect the user's model choices. Use a fast, economical model for both proofreading
+roles and a stronger reasoning model for the lead who assesses evidence and resolves disputes.
+These are roles, so follow the host's available models and permissions. If model selection is
+unavailable, use the current model in fresh contexts where possible. Pilot one packet and have
+the lead inspect all proposals and verdicts before scaling up.
 
 1. `witness.py paragraphs cur.jsonl wit.jsonl > hints-r1.txt`, then
    `chunks.py make cur.jsonl r1 --witness wit.jsonl --report hints-r1.txt --words 5500`.
