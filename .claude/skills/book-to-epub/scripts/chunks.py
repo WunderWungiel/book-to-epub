@@ -79,7 +79,7 @@ def main():
         bs = load(a.book); notes = defaultdict(list)
         if a.report:
             for line in Path(a.report).read_text(encoding='utf-8').splitlines():
-                if x := re.match(r'(b\d+): (.*)', line): notes[x[1]].append(x[2])
+                if x := re.match(r'(b\d+[sx]*): (.*)', line): notes[x[1]].append(x[2])
         a.dir.mkdir(parents=True, exist_ok=True)
         ps = make_packets(bs, compare(bs, load(a.witness)) if a.witness else [], a.words, notes)
         for n, t in enumerate(ps, 1): (a.dir / f'p{n:02d}.txt').write_text(t, encoding='utf-8')

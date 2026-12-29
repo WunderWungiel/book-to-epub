@@ -23,5 +23,6 @@ a.ref { font-size: .75em; line-height: 0; vertical-align: super; text-decoration
 .imprint p { margin-bottom: .7em; text-indent: 0; }
 .series p { margin-bottom: .4em; text-indent: 0; text-align: left; }
 nav ol { list-style: none; margin: 0; padding: 0; text-align: left; }
-nav li { margin: .5em 0; }
+nav li { margin: .35em 0; }
 nav a { text-decoration: none; }
+nav h1 { margin: 6% 0 1.2em; }

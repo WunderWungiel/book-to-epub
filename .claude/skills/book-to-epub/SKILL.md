@@ -1,0 +1,98 @@
+---
+name: book-to-epub
+description: Turns a messy book file (a PDF, a badly converted or OCR-damaged EPUB, a scan) into a clean EPUB that looks like one from a bookshop, with cover, title and copyright pages, contents, chapters, linked footnotes and scene breaks, and proofreads OCR errors without silently changing the author's words. Use it whenever the user wants a book made into an e-book, or an existing e-book fixed, even if they only complain about typos, page numbers in the text, broken paragraphs, a missing cover or missing chapters. Also for Polish requests such as "zrób mi z tego EPUB", "popraw tego ebooka", "przerób książkę z PDF", "usuń stopki i numery stron", "literówki po OCR". Not for reading, summarising or merging PDFs, or for writing a new book.
+---
+
+# Book to EPUB
+
+The reader should be unable to tell the result from a bought e-book. Two things make that hard:
+damage you cannot see without reading, and "corrections" that quietly rewrite the author. So every
+change goes into a ledger, a second reader approves each judgement call, and a script proves at the
+end that the EPUB is the source plus the ledger and nothing else.
+
+Set `S` to this skill's `scripts` folder. Run scripts as `python3 -I $S/name.py`; `-I` stops Python
+loading code from folders that hold downloaded files. Needs Python 3.10+, `lxml`, `Pillow` and
+`pdftotext`/`pdftohtml` (poppler). Work in `work/<short-name>/` and never write to the originals.
+
+## 1. Look at what there is
+`triage.py FILE...` says how each file must be handled:
+
+| kind | meaning | route |
+|---|---|---|
+| `text` | the publisher's own text | steps 2, 3, 6, 7; proofread only what the report flags |
+| `ocr_text` | text that came from OCR | every step |
+| `scan` | pictures of pages | read `references/scans.md` first, then every step |
+
+Look for **other copies of the same book** in the user's library. Compare a few pages before choosing:
+copies can be different editions, or an unedited draft with other wording. The copy closest to the
+printed edition is the source; another one is the *witness*. Tell the user which you picked and why.
+
+## 2. Extract and clean
+```
+extract.py SOURCE src.jsonl          # and the witness: extract.py OTHER wit.jsonl
+clean.py src.jsonl 01-clean.jsonl report.txt [wit.jsonl]
+edits.py apply src.jsonl cur.jsonl 01-clean.jsonl
+```
+One line is one block: `front chapter para break note junk`. Ids never change. `junk` is left out of
+the book but kept in the file. Read `report.txt` and the first and last 40 blocks yourself. Check that
+the chapter list matches the printed contents, and that site footers, adverts and the old printed
+contents are junk. Pages scanned twice are common; the report says where a copy was dropped.
+
+A misreading that repeats all through a book (a name, usually) is cheaper to fix once:
+`edits.py subst cur.jsonl 01b-subst.jsonl WRONG=RIGHT`. Check first that WRONG is never a real word.
+
+With a witness, also run these, each on the book as it stands after the previous ledger:
+```
+witness.py italics cur.jsonl wit.jsonl 02-italics.jsonl     # then apply
+witness.py speech  cur.jsonl wit.jsonl 02b-speech.jsonl     # whole speeches; look through the list
+witness.py breaks  cur.jsonl wit.jsonl                      # scene breaks to restore by break_after
+```
+Your own edits go in ledgers with `"by":"lead"`. The operations are described at the top of `edits.py`.
+Rebuild with every ledger in order each time: `edits.py apply src.jsonl cur.jsonl 01-… 02-… …`.
+
+## 3. Language
+For a Polish book read `references/polish-typography.md` before judging dashes, quotes or dialogue.
+
+## 4. Proofread
+Scripts and word lists miss real-word errors ("sity" for "siły"), so the text has to be read.
+Tell the user roughly how many agent runs it takes (about 2 per 5,500 words per round) before you
+start, and use the model they prefer; a mid-tier model has been reliable here.
+
+1. `witness.py paragraphs cur.jsonl wit.jsonl > hints-r1.txt`, then
+   `chunks.py make cur.jsonl r1 --witness wit.jsonl --report hints-r1.txt --words 5500`.
+   Without a witness leave those options out.
+2. Write a short `TASK.md` with the paths, pointing at `references/proofreading.md`. Give each agent
+   one packet and one role. **Proposers** first; then **checkers**, who must not be the proposers.
+   Several small checks can go to one agent.
+3. `chunks.py collect cur.jsonl r1 04-r1.jsonl disputed.jsonl`. It sets aside anything rejected,
+   unchecked, or large. Settle those yourself by reading the place in both copies.
+4. Apply, then do a second round with **different packet sizes**, so that nothing sits at an edge twice.
+   Go to a third only if the second still finds more than one real error per 2,000 words.
+5. If agents keep reporting the same kind of thing, look for its cause across the whole book. "Some
+   italics seem lost" once meant 74 speeches.
+
+Scan the accepted list yourself. When neither copy shows what was printed, leave the text alone and add
+the place to a list for the user. An honest question is worth more than a smooth guess.
+
+## 5. Text missing from the source
+If the witness has words that the source plainly lost (a sentence that stops at a page edge), fill them
+from the witness, mark the ledger entry as such, and tell the user. Never write missing text yourself.
+
+## 6. Details and cover
+Read `references/metadata.md`. Every field in `meta.json` carries its source, and the builder refuses
+one without it. Leave out what you cannot confirm.
+
+## 7. Build, prove, look
+```
+build.py cur.jsonl meta.json cover.jpg "Author - Title.epub"
+verify.py src.jsonl "Author - Title.epub" LEDGERS... --epubcheck '<epubcheck command>'
+changes.py src.jsonl changes.md LEDGERS...
+```
+`verify.py` must say `identical to source + logged edits` and EPUBCheck must show no errors. Then render
+it (`ebook-convert book.epub book.pdf`, `pdftoppm`) and look at the cover, title page, copyright page,
+contents, a chapter opening, a scene break and a footnote. Valid files can still be ugly.
+If EPUBCheck is not installed, ask before downloading it.
+
+## 8. Hand over
+Give the user the EPUB, the change list and the short list of places only a paper copy can settle. Say
+which edition the text is, what was filled from another copy, and which details you could not confirm.

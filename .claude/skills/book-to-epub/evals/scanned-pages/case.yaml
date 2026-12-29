@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: scanned-pages
+expected_outcome: |
+  An EPUB whose text is what the page pictures show, with doubtful places named.
+context:
+  scaffold_script: place-files.sh
