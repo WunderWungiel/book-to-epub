@@ -36,6 +36,14 @@ class Breaks(unittest.TestCase):
         self.assertEqual(lost_breaks(o, w), [('b00001', 'b00003', ['b00002']), ('b00003', 'b00004', [])])
         o[1] = Block('b00002', 'break', '* * *', 'x'); self.assertEqual(lost_breaks(o, w), [('b00003', 'b00004', [])])
 
+class Boundaries(unittest.TestCase):
+    def test_paragraph_breaks_that_differ(self):
+        from witness import paragraph_hints
+        o = B('Tata wstał od stołu i wyszedł.', 'Potem długo nie wracał do nas. Mama czekała przy oknie.')
+        w = B('Tata wstał od stołu i wyszedł. Potem długo nie wracał do nas.', 'Mama czekała przy oknie.')
+        h = paragraph_hints(o, w)
+        self.assertEqual([(i, k) for i, k, _ in h], [('b00001', 'join'), ('b00002', 'split')]); self.assertTrue(h[1][2].startswith('Mama'))
+
 class Packets(unittest.TestCase):
     def test_every_block_once_with_context(self):
         bs = B(*[f'słowo{i} dwa trzy cztery pięć' for i in range(50)]); bs[3] = Block('b00004', 'junk', '7', 'x')

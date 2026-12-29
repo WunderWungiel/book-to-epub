@@ -23,6 +23,9 @@ OCR errors to look for: look-alike letters (`rn`/`m`, `cz`/`ez`, `l`/`I`/`1`/`ł
 ("sity" for "siły"), words split or run together, lost or invented punctuation, stray characters
 from page decorations, a paragraph wrongly split in two, or two speakers run together.
 
+Dashes: this edition uses `—` for dialogue and its asides and `–` inside narration. Do not swap them unless
+the wrong one is plainly used.
+
 Not errors: dialect, slang, invented words, jokes, deliberately misspelt letters or messages,
 unusual names, old spelling, long or clumsy sentences, repeated words, and punctuation you would
 merely have chosen differently. When a passage is misspelt on purpose, leave all of it alone.
@@ -35,6 +38,10 @@ merely have chosen differently. When a passage is misspelt on purpose, leave all
      edits; add neighbouring words until it is unique. Keep it as short as uniqueness allows.
    - `{"op":"merge_next","id":"b00123","old":"","new":" ","reason":"…"}` joins a paragraph with the next
      running-text paragraph; to rejoin a split word use `"old":"-","new":""`.
+   - `{"op":"split_before","id":"b00123","old":"Podziękowali i","new":"","reason":"…"}` starts a new paragraph
+     at `old`, for narration or another speaker run into a speech.
+     Judge `flagged:` paragraph breaks by sense: join when one person's speech was cut in two, split when
+     narration that belongs to nobody's line, or a new speaker, was run in. Leave it when both ways work.
    - `{"op":"set_type","id":"b00123","old":"para","new":"junk","reason":"…"}` drops a paragraph that is
      only stray characters. Never do this to words of the book.
 3. If something is clearly damaged and the packet does not show what it should be, propose nothing

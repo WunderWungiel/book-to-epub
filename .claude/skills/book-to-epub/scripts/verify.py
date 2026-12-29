@@ -32,7 +32,7 @@ def verify(source, ledger, epub):
                 h = a.get('href')
                 if h.startswith('#') and h[1:] not in ids: problems.append(f'{f}: broken link {h}')
             for p in root.iter(X + 'p', X + 'h1', X + 'span'):
-                if re.fullmatch(r'b\d+x?', p.get('id') or ''):
+                if re.fullmatch(r'b\d+[sx]*', p.get('id') or ''):
                     got[p.get('id')] = _inner(p); order.append(p.get('id'))
                 elif p.tag == X + 'p' and re.match(r'ch\d+', f) and p.find(X + 'span') is None: problems.append(f'{f}: paragraph that is not from the source: {"".join(p.itertext())[:80]}')
     refs = {i for b in want for i in re.findall(r'\{\{note:(\w+)\}\}', b.text)}

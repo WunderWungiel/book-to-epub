@@ -1,6 +1,7 @@
 """Compare a book with a second copy of it. The second copy points at suspicious
 places; it never supplies wording by itself, because it may be another edition.
 Usage: python3 -I witness.py italics BOOK.jsonl WITNESS.jsonl LEDGER_OUT.jsonl
+       python3 -I witness.py paragraphs BOOK.jsonl WITNESS.jsonl   (prints lines for the packet report)
        python3 -I witness.py breaks BOOK.jsonl WITNESS.jsonl"""
 import re, sys
 from bisect import bisect_left
@@ -98,7 +99,26 @@ def lost_breaks(blocks, wit):
             out.append((blocks[x].id, blocks[y].id, [q.id for q in blocks[x + 1:y] if q.type != 'junk']))
     return out
 
+def paragraph_hints(blocks, wit):
+    """Where the copies disagree about paragraph breaks: (id, 'join'|'split', where)."""
+    A, B, ops = _ops(blocks, wit); same, out = {}, []
+    for tag, i1, i2, j1, j2 in ops:
+        if tag == 'equal': same.update(zip(range(i1, i2), range(j1, j2)))
+    for i in range(len(A) - 1):
+        p, q = same.get(i), same.get(i + 1); x, y = blocks[A[i].block], blocks[A[i + 1].block]
+        if p is None or q != p + 1 or x.type != 'para' or y.type != 'para': continue
+        theirs = B[p].block == B[q].block
+        if x is not y and theirs and not any(b.type in ('break', 'chapter') for b in blocks[A[i].block:A[i + 1].block]):
+            out.append((x.id, 'join', '…' + x.text[-40:] + ' ¶ ' + y.text[:40]))
+        elif x is y and not theirs:
+            out.append((x.id, 'split', x.text[A[i + 1].start:A[i + 1].start + 40]))
+    return out
+
 if __name__ == '__main__':
+    if sys.argv[1] == 'paragraphs':
+        for i, k, t in paragraph_hints(load(sys.argv[2]), load(sys.argv[3])):
+            print(f'{i}: the other copy ' + ('has no paragraph break here: ' if k == 'join' else 'starts a new paragraph at: ') + t)
+        sys.exit()
     if sys.argv[1] == 'breaks':
         bs = load(sys.argv[2]); at = {b.id: b.text for b in bs}
         for x, y, mid in lost_breaks(bs, load(sys.argv[3])): print(x, '…' + at[x][-60:], '||', [(m, at[m][:40]) for m in mid], '||', y, at[y][:60])

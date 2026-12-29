@@ -59,7 +59,7 @@ class T(unittest.TestCase):
 
     def test_hyphen_at_page_end_and_note_between(self):
         out, _ = run('Aaa.', '1', 'Bbb.', '2', 'Ccc.', '3', 'Ddd.', '4', 'Kolor ecru* i pod-', '* ecru - odcień beżu', '5', 'łoga.')
-        self.assertEqual(live(out)[-2:], [('para', 'Kolor ecru{{note:b00010}} i podłoga.'), ('note', 'ecru — odcień beżu')])
+        self.assertEqual(live(out)[-2:], [('para', 'Kolor ecru{{note:b00010}} i podłoga.'), ('note', 'ecru – odcień beżu')])
 
     def test_list_lines_are_not_merged(self):
         out, _ = run('szampon z płatkami,', 'kulki do kąpieli,', 'odżywka.')
@@ -73,6 +73,10 @@ class T(unittest.TestCase):
     def test_typography(self):
         out, _ = run('- Czytał „Timesa" - powiedział.', '— Dobrze.')
         self.assertEqual(out[0].text, '— Czytał „Timesa” — powiedział.')
+
+    def test_short_dash_in_narration_is_kept_apart_from_dialogue_dash(self):
+        out, _ = run('Stała tam postać - dziewczyna.', '— Tak — odparł. - Nie wiem.', '— Bałtyk - morze - jest zimny — dodał.')
+        self.assertEqual([b.text for b in out], ['Stała tam postać – dziewczyna.', '— Tak — odparł. – Nie wiem.', '— Bałtyk – morze – jest zimny — dodał.'])
 
     def test_chapters_not_contents_or_series_list(self):
         out, r = run('1. Tom pierwszy', '2. Tom drugi', '1. Poranek', 'Był ranek.', '2. Noc', 'Była noc.', 'Epilog', 'Koniec.',

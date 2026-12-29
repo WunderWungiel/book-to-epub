@@ -5,6 +5,7 @@ extracted source must reproduce the finished text exactly.
   merge_next  drop trailing `old`, append `new` as the joiner, then the next running-text block
   set_type    old type -> new type
   break_after put a scene break after this block; its id is this id + "x"
+  split_before start a new paragraph at `old`; its id is this id + "s"
   link_note   like replace: old is the marker, new is {{note:ID}}
 
 Usage: python3 -I edits.py apply SOURCE.jsonl OUT.jsonl LEDGER.jsonl...
@@ -58,6 +59,11 @@ class State:
         elif e.op == 'break_after':
             if b.id + 'x' in self.at: raise EditError(f'there is already a break: {e}')
             self.blocks.insert(i + 1, Block(b.id + 'x', 'break', '* * *', b.src)); self._reindex(); return
+        elif e.op == 'split_before':
+            k = b.text.find(e.old) if e.old and b.text.count(e.old) == 1 else 0
+            a, z = b.text[:k].rstrip(), b.text[k:]
+            if not a or b.id + 's' in self.at or not (well_formed(a) and well_formed(z)): raise EditError(f'cannot split: {e}')
+            self.blocks[i:i + 1] = [replace(b, text=a), Block(b.id + 's', b.type, z, b.src)]; self._reindex(); return
         else: raise EditError(f'unknown op: {e}')
         if not well_formed(t): raise EditError(f'broken markup: {e}')
         self.blocks[i] = replace(b, text=t)

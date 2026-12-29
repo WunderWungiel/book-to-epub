@@ -20,6 +20,12 @@ class T(unittest.TestCase):
         out = apply(B, [Edit('break_after', 'b1', '', '')])
         self.assertEqual([(b.id, b.type) for b in out[:2]], [('b1', 'para'), ('b1x', 'break')])
         with self.assertRaises(EditError): apply(B, [Edit('break_after', 'b1', '', '')] * 2)
+    def test_split_before(self):
+        out = apply(B, [Edit('split_before', 'b1', 'i kota', '')])
+        self.assertEqual([(b.id, b.type, b.text) for b in out[:2]], [('b1', 'para', 'ala ma kota'), ('b1s', 'para', 'i kota')])
+        out = apply(out, [Edit('split_before', 'b1s', 'kota', '')]); self.assertEqual(out[2].id, 'b1ss')
+        for old in ('kota', 'ala', 'zzz'):
+            with self.assertRaises(EditError): apply(B, [Edit('split_before', 'b1', old, '')])
     def test_substitute_whole_words_only(self):
         from edits import substitute
         bs = [Block('b1', 'para', 'Felbc i Felbca, Felbc. Felbcowy', 'x'), Block('b2', 'junk', 'Felbc', 'x'), Block('b3', 'para', 'nic', 'x')]
