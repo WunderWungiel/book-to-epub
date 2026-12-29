@@ -1,6 +1,7 @@
 """Compare a book with a second copy of it. The second copy points at suspicious
 places; it never supplies wording by itself, because it may be another edition.
 Usage: python3 -I witness.py italics BOOK.jsonl WITNESS.jsonl LEDGER_OUT.jsonl
+       python3 -I witness.py speech BOOK.jsonl WITNESS.jsonl LEDGER_OUT.jsonl    (run after italics)
        python3 -I witness.py paragraphs BOOK.jsonl WITNESS.jsonl   (prints lines for the packet report)
        python3 -I witness.py breaks BOOK.jsonl WITNESS.jsonl"""
 import re, sys
@@ -82,6 +83,27 @@ def italics(blocks, wit):
         if t != blocks[n].text: out.append(Edit('replace', blocks[n].id, blocks[n].text, t, 'italics from the second copy', 'witness'))
     return out
 
+def speech_italics(blocks, wit):
+    """A stretch between dashes is italic as a whole when the second copy sets it so (a machine's voice,
+    a thought), even if some words differ: at least 60% of its words must be found there, 90% of them in italics."""
+    A, B, ops = _ops(blocks, wit); hits = {}
+    for tag, i1, i2, j1, j2 in ops:
+        if tag == 'equal':
+            for i, j in zip(range(i1, i2), range(j1, j2)): hits[A[i].block, A[i].start] = B[j].italic
+    words, out = {}, []
+    for t in A: words.setdefault(t.block, []).append(t.start)
+    for n, b in enumerate(blocks):
+        if b.type != 'para' or n not in words: continue
+        cuts = [0] + [x for m in re.finditer(r'(?:^| )[—–] ', b.text) for x in m.span()] + [len(b.text)]
+        new = ''
+        for s, e in zip(cuts, cuts[1:]):
+            seg = b.text[s:e]; ws = [w for w in words[n] if s <= w < e]; got = [hits[n, w] for w in ws if (n, w) in hits]
+            bare = re.sub(r'</?i>', '', seg)
+            if ws and len(got) >= .6 * len(ws) and sum(got) >= .9 * len(got) and seg.count('<i>') == seg.count('</i>'): seg = f'<i>{bare}</i>'
+            new += seg
+        if new != b.text: out.append(Edit('replace', b.id, b.text, new, 'whole speech in italics, as in the second copy', 'witness'))
+    return out
+
 def lost_breaks(blocks, wit):
     """Scene breaks the second copy has and ours lacks: (block before, block after, blocks between)."""
     A, B, ops = _ops(blocks, wit); same, out = {}, []
@@ -123,4 +145,4 @@ if __name__ == '__main__':
         bs = load(sys.argv[2]); at = {b.id: b.text for b in bs}
         for x, y, mid in lost_breaks(bs, load(sys.argv[3])): print(x, '…' + at[x][-60:], '||', [(m, at[m][:40]) for m in mid], '||', y, at[y][:60])
         sys.exit()
-    e = italics(load(sys.argv[2]), load(sys.argv[3])); save_edits(sys.argv[4], e); print(len(e), 'blocks with recovered italics')
+    e = (speech_italics if sys.argv[1] == 'speech' else italics)(load(sys.argv[2]), load(sys.argv[3])); save_edits(sys.argv[4], e); print(len(e), 'blocks with recovered italics')

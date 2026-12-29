@@ -28,6 +28,18 @@ class ItalicPunctuation(unittest.TestCase):
         o = B('A <i>x</i> on: Co robię? Nic.'); w = B('A x on: <i>Co robię?</i> Nic.')
         self.assertEqual(apply(o, italics(o, w))[0].text, 'A <i>x</i> on: <i>Co robię?</i> Nic.')
 
+class SpeechItalics(unittest.TestCase):
+    ours = B('— <i>Cześć wam.</i> — Kamera obróciła się dookoła. — Pięknie mnie dziś traktujesz, doprawdy.', '— Idź do domu — powiedział tata. — Zaraz.')
+    def test_whole_segment_follows_the_second_copy_despite_a_changed_word(self):
+        from witness import speech_italics
+        w = B('- <i>Cześć wam</i> - kamera obróciła się dookoła - <i>Pięknie mnie wczoraj traktujesz, doprawdy.</i>', '- Idź do domu - powiedział tata - Zaraz.')
+        self.assertEqual([b.text for b in apply(self.ours, speech_italics(self.ours, w))],
+            ['— <i>Cześć wam.</i> — Kamera obróciła się dookoła. — <i>Pięknie mnie dziś traktujesz, doprawdy.</i>', self.ours[1].text])
+    def test_partly_italic_or_mostly_different_segment_is_left_alone(self):
+        from witness import speech_italics
+        w = B('- <i>Cześć wam</i> - kamera obróciła się dookoła - Pięknie <i>mnie</i> dziś traktujesz, doprawdy.', '- Idź do domu - powiedział tata - <i>Potem, za chwilę.</i>')
+        self.assertEqual(speech_italics(self.ours, w), [])
+
 class Breaks(unittest.TestCase):
     def test_lost_break_is_reported(self):
         from witness import lost_breaks
