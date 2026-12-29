@@ -16,6 +16,7 @@ independent sources are best for the ISBN. Check its check digit. Search with th
 
 **Cover:** the real cover of this edition, at least 1,000 pixels high. Look in the PDFs first (`pdfimages -list`).
 Work on a copy when you remove a scanner's mark. Never remove an artist's signature, a publisher's logo or a
-copyright notice. If there is only a small picture, use it and say so; do not draw a replacement unasked.
+copyright notice. If there is only a small picture, use it and say so; do not draw a replacement unasked. With no cover at all,
+build with `-` and tell the user, who may have one.
 
 **Extra pages in a scan** may be the scanning person's own (typed character sheets, group logos). Leave them out.

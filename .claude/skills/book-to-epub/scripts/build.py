@@ -1,5 +1,5 @@
 """Build an EPUB 3 (with an NCX for older readers) from finished blocks.
-Usage: python3 -I build.py BOOK.jsonl META.json COVER.jpg OUT.epub
+Usage: python3 -I build.py BOOK.jsonl META.json COVER.jpg|- OUT.epub   (- when there is no cover)
 
 META.json maps field -> {"value", "source", optional "label"}. Every field needs a source.
 Known: title, subtitle, author, language, publisher, series, series_index, description.
@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blocks import load, plain
 
 CSS = Path(__file__).resolve().parent.parent / 'assets' / 'book.css'
-WORDS = {'pl': dict(contents='Spis treści', cover='Okładka', title='Strona tytułowa', imprint='Strona redakcyjna', series='W serii', begin='Początek', notes='Przypisy'),
-         'en': dict(contents='Contents', cover='Cover', title='Title page', imprint='Copyright page', series='Series', begin='Start', notes='Notes')}
+WORDS = {'pl': dict(contents='Spis treści', dedication='Dedykacja', cover='Okładka', title='Strona tytułowa', imprint='Strona redakcyjna', series='W serii', begin='Początek', notes='Przypisy'),
+         'en': dict(contents='Contents', dedication='Dedication', cover='Cover', title='Title page', imprint='Copyright page', series='Series', begin='Start', notes='Notes')}
 esc = lambda s: html.escape(str(s), quote=True)
 
 class MetaError(ValueError): pass
@@ -36,7 +36,7 @@ def chapters(blocks):
     """[(heading block or None, [blocks])] without junk and front matter."""
     out = []
     for b in blocks:
-        if b.type in ('junk', 'front'): continue
+        if b.type in ('junk', 'front', 'dedication'): continue
         if b.type == 'chapter' or not out: out.append((b if b.type == 'chapter' else None, []))
         if b.type != 'chapter': out[-1][1].append(b)
     return out
@@ -73,9 +73,11 @@ def build(blocks, meta, cover, out):
     def add(name, body, label=None, in_nav=True, **k):
         files[name] = page(label or full, body, lang, **k); spine.append(name)
         if label and in_nav: nav.append((name, label))
-    images = {'images/cover' + Path(cover).suffix.lower().replace('.jpeg', '.jpg'): Path(cover)}
-    with Image.open(cover) as im: size = im.size
-    add('cover.xhtml', f'<div class="cover"><img src="{next(iter(images))}" alt="{esc(W["cover"])}: {esc(full)}" width="{size[0]}" height="{size[1]}"/></div>', W['cover'], cls='cover', kind='cover')
+    images = {}
+    if cover:
+        images = {'images/cover' + Path(cover).suffix.lower().replace('.jpeg', '.jpg'): Path(cover)}
+        with Image.open(cover) as im: size = im.size
+        add('cover.xhtml', f'<div class="cover"><img src="{next(iter(images))}" alt="{esc(W["cover"])}: {esc(full)}" width="{size[0]}" height="{size[1]}"/></div>', W['cover'], cls='cover', kind='cover')
     tp = [f'<p class="author">{esc(val("author"))}</p>', f'<p class="title">{esc(val("title"))}</p>']
     if val('subtitle'): tp.append(f'<p class="subtitle">{esc(val("subtitle"))}</p>')
     if val('publisher'): tp.append(f'<p class="publisher">{esc(val("publisher"))}</p>')
@@ -90,6 +92,8 @@ def build(blocks, meta, cover, out):
     imprint = [f'<p>{esc(val("author"))}<br/><i>{esc(full)}</i></p>']
     imprint += [f'<p>{esc(r["label"]) + ": " if r.get("label") else ""}{esc(r["value"])}</p>' for r in [*meta.get('imprint', []), *rows]]
     add('copyright.xhtml', '<section class="imprint" epub:type="copyright-page">' + '\n'.join(imprint) + '</section>', W['imprint'], in_nav=False)
+    ded = [b for b in blocks if b.type == 'dedication']
+    if ded: add('dedication.xhtml', '<section class="dedication" epub:type="dedication">' + '\n'.join(f'<p id="{b.id}">{b.text}</p>' for b in ded) + '</section>', W['dedication'], in_nav=False)
     spine.append('nav.xhtml')
     start = None
     for n, (h, body) in enumerate(chapters(blocks), 1):
@@ -97,7 +101,7 @@ def build(blocks, meta, cover, out):
         add(name, chapter_html(h, body, name), label, kind='bodymatter'); start = start or name
     toc = [x for x in nav if x[0].startswith('ch')]
     li = '\n'.join(f'<li><a href="{f}">{esc(t)}</a></li>' for f, t in toc)
-    marks = ''.join(f'<li><a epub:type="{k}" href="{f}">{esc(t)}</a></li>' for k, f, t in [('cover', 'cover.xhtml', W['cover']), ('toc', 'nav.xhtml', W['contents']), ('bodymatter', start, W['begin'])])
+    marks = ''.join(f'<li><a epub:type="{k}" href="{f}">{esc(t)}</a></li>' for k, f, t in ([('cover', 'cover.xhtml', W['cover'])] if cover else []) + [('toc', 'nav.xhtml', W['contents']), ('bodymatter', start, W['begin'])])
     files['nav.xhtml'] = page(W['contents'], f'<nav epub:type="toc" id="toc"><h1>{W["contents"]}</h1>\n<ol>\n{li}\n</ol></nav>\n<nav epub:type="landmarks" hidden="hidden"><ol>{marks}</ol></nav>', lang)
     points = '\n'.join(f'<navPoint id="n{i}" playOrder="{i}"><navLabel><text>{esc(t)}</text></navLabel><content src="{f}"/></navPoint>' for i, (f, t) in enumerate(toc, 1))
     files['toc.ncx'] = (f'<?xml version="1.0" encoding="utf-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1" xml:lang="{lang}"><head><meta name="dtb:uid" content="{uid}"/></head>'
@@ -106,7 +110,7 @@ def build(blocks, meta, cover, out):
     parts = val('author').split()
     md = [f'<dc:identifier id="uid">{uid}</dc:identifier>', f'<dc:title>{esc(full)}</dc:title>',
           f'<dc:creator id="aut">{esc(val("author"))}</dc:creator><meta refines="#aut" property="role" scheme="marc:relators">aut</meta><meta refines="#aut" property="file-as">{esc(parts[-1] + ", " + " ".join(parts[:-1]) if len(parts) > 1 else parts[0])}</meta>',
-          f'<dc:language>{lang}</dc:language>', f'<meta property="dcterms:modified">{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}</meta>', '<meta name="cover" content="cover-img"/>']
+          f'<dc:language>{lang}</dc:language>', f'<meta property="dcterms:modified">{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}</meta>'] + (['<meta name="cover" content="cover-img"/>'] if cover else [])
     if val('publisher'): md.append(f'<dc:publisher>{esc(val("publisher"))}</dc:publisher>')
     if val('description'): md.append(f'<dc:description>{esc(val("description"))}</dc:description>')
     if 'isbn' in meta: md.append(f'<dc:source>ISBN {esc(val("isbn"))}</dc:source>')
@@ -116,7 +120,7 @@ def build(blocks, meta, cover, out):
         if val('series_index'): md.append(f'<meta refines="#ser" property="group-position">{esc(val("series_index"))}</meta><meta name="calibre:series_index" content="{esc(val("series_index"))}"/>')
     man = [f'<item id="{f.replace(".", "-")}" href="{f}" media-type="application/xhtml+xml"{" properties=" + chr(34) + "nav" + chr(34) if f == "nav.xhtml" else ""}/>' for f in files if f.endswith('.xhtml')]
     man += ['<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>', '<item id="css" href="book.css" media-type="text/css"/>']
-    for i, n in enumerate(images): man.append(f'<item id="{"cover-img" if not i else "img%d" % i}" href="{n}" media-type="{mime[Path(n).suffix]}"{" properties=" + chr(34) + "cover-image" + chr(34) if not i else ""}/>')
+    for i, n in enumerate(images): man.append(f'<item id="{"cover-img" if cover and not i else "img%d" % i}" href="{n}" media-type="{mime[Path(n).suffix]}"{" properties=" + chr(34) + "cover-image" + chr(34) if cover and not i else ""}/>')
     opf = ('<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="%s">\n<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n%s\n</metadata>\n<manifest>\n%s\n</manifest>\n<spine toc="ncx">\n%s\n</spine>\n</package>\n'
            % (lang, '\n'.join(md), '\n'.join(man), '\n'.join(f'<itemref idref="{f.replace(".", "-")}"/>' for f in spine)))
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -127,4 +131,4 @@ def build(blocks, meta, cover, out):
         for n, p in images.items(): z.writestr('OEBPS/' + n, p.read_bytes(), zipfile.ZIP_STORED)
 
 if __name__ == '__main__':
-    build(load(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding='utf-8')), sys.argv[3], sys.argv[4]); print(sys.argv[4])
+    build(load(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding='utf-8')), None if sys.argv[3] == '-' else sys.argv[3], sys.argv[4]); print(sys.argv[4])

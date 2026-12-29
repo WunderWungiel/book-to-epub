@@ -44,6 +44,13 @@ class T(unittest.TestCase):
         self.assertGreaterEqual(len(hrefs), 2)
         for h in hrefs: self.assertIn(h, ids)
 
+    def test_no_cover_and_a_dedication(self):
+        self.blocks = [Block('b00000', 'dedication', 'dla Jasia', 'x'), *self.blocks]; build(self.blocks, META, None, self.out)
+        z = zipfile.ZipFile(self.out); n = z.namelist()
+        self.assertNotIn('OEBPS/cover.xhtml', n); self.assertNotIn('cover', z.read('OEBPS/content.opf').decode() + z.read('OEBPS/nav.xhtml').decode())
+        self.assertIn('dla Jasia', z.read('OEBPS/dedication.xhtml').decode())
+        self.assertEqual(verify([Block('b00000', 'para', 'dla Jasia', 'x'), *SRC], [Edit('set_type', 'b00000', 'para', 'dedication'), *LEDGER], self.out), [])
+
     def test_unsourced_metadata_is_refused(self):
         with self.assertRaises(MetaError): self.make({**META, 'editor': {'value': 'Ktoś'}})
 

@@ -13,6 +13,8 @@ HYPH = re.compile(r'\b[^\W_]+(?:-[^\W_]+)+\b')
 CHAPTER = re.compile(r'(\d{1,2})\. ?\S')
 MIN_PAGES = 4   # fewer numbers in a row than this may be a countdown in the story
 MAX_STEP = 10   # OCR drops some page numbers
+BACK = re.compile(r'\s*\[(?:wróć|powrót|back)\]$|\s*↩\ufe0e?$')   # link text left over from an e-book's notes
+GLUED = re.compile(r'\b[^\W\d_]{4,}(\d{1,2})\b')
 NOTE_REACH = 40 # a note belongs to a marker at most this many blocks back
 
 def page_numbers(blocks):
@@ -86,6 +88,24 @@ def clean(blocks, witness=()):
             if len(t.split()) >= 3 and re.search(r'[^\W\d_]{3}', t):
                 do('set_type', id, 'para', 'note', 'footnote'); do('replace', id, t, t[m.end():], 'footnote marker')
 
+    # numbered notes at the end of a chapter ("1. Text [back]"), marked by a digit stuck to a word
+    seen, numbered = 0, set()
+    for k, id in enumerate(ids):
+        b = cur(id)
+        if b.type != 'para' or not BACK.search(b.text): continue
+        m = re.match(r'(\d{1,3})\. ?', b.text); above = cur(ids[k - 1]) if k else None
+        if m: n = m[1]; keep = b.text[m.end():]
+        elif above and (h := re.fullmatch(r'(\d{1,3})\.', above.text)): n = h[1]; keep = b.text; do('set_type', above.id, 'para', 'junk', 'footnote number')
+        else: report.append(f'{id}: note without a number: {b.text[:60]}'); continue
+        numbered.add(id); do('set_type', id, 'para', 'note', 'footnote'); do('replace', id, b.text, BACK.sub('', keep), 'number and link text of the footnote')
+        hit = [(i, x[0]) for i in ids[seen:k] if cur(i).type == 'para' for x in re.finditer(rf'(?:\b[^\W\d_]{{2,}}[”?!…]?|[^\W\d_][”?!…]+(?:</i>)?){n}\b', cur(i).text)]
+        if len(hit) == 1 and cur(hit[0][0]).text.count(hit[0][1]) == 1: do('link_note', hit[0][0], hit[0][1], hit[0][1][:-len(n)] + '{{note:%s}}' % id, 'footnote link')
+        else: report.append(f'{id}: note {n} has {len(hit)} possible markers: {keep[:60]}')
+        if k + 2 < len(ids) and not any(BACK.search(cur(i).text) for i in ids[k + 1:k + 3]): seen = k
+    for id in ids:
+        if cur(id).type == 'para':
+            for x in GLUED.finditer(cur(id).text): report.append(f'{id}: digit stuck to a word, perhaps a footnote marker: {x[0]}')
+
     # chapters: numbered headings that are not neighbours in a list
     vis = [b for b in s.result() if b.type != 'junk']; last = 0
     num = lambda k: int(m[1]) if 0 <= k < len(vis) and (m := CHAPTER.match(vis[k].text)) and len(vis[k].text) < 70 else None
@@ -93,13 +113,14 @@ def clean(blocks, witness=()):
     for k, b in enumerate(vis):
         if b.id == contents and last: break
         n = num(k)
-        if n and n == last + 1 and num(k + 1) != n + 1 and num(k - 1) != n - 1 or re.fullmatch(r'(?i)epilog|prolog', b.text):
+        if n and n == last + 1 and num(k + 1) != n + 1 and num(k - 1) != n - 1 or re.fullmatch(r'(?i)epilog|prolog', b.text) and not num(k - 1):
             do('set_type', b.id, 'para', 'chapter', 'chapter heading'); last = n or last
     if contents: report.append(f'{contents}: printed "{cur(contents).text}" starts here; decide whether it and what follows is junk')
 
     # footnote markers -> notes
-    open_, lost = [], []
+    open_, lost = [], []; linked = {i for e in edits if e.op == 'link_note' for i in re.findall(r'note:(\w+)', e.new)} | numbered
     for b in s.result():
+        if b.type == 'note' and b.id in linked: continue
         if b.type == 'note':
             while open_ and ids.index(b.id) - ids.index(open_[0]) > NOTE_REACH: lost.append(open_.pop(0))
             if open_: m = open_.pop(); do('link_note', m, '*', '{{note:%s}}' % b.id, 'footnote link')
@@ -110,7 +131,8 @@ def clean(blocks, witness=()):
     report += [f'{i}: marker without a note: …{cur(i).text[max(0, cur(i).text.find("*") - 40):][:60]}' for i in lost + open_]
 
     # sentences broken by a page end, a note or a stray paragraph break
-    for id in ids:
+    story = next((k for k, b in enumerate(blocks) if len(b.text.split()) > 12), 0)   # titles and dedications come before it
+    for id in ids[story:]:
         while id in s.at and cur(id).type in ('para', 'note'):
             i = s.at[id]; b = s.blocks[i]; j = s.next_text(i)
             if b.type == 'note' or j is None or len(b.text) < 4: break

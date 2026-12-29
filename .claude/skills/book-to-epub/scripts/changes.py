@@ -9,7 +9,7 @@ from blocks import load, plain
 from edits import State, load_edits
 
 MANY = 40  # a reason used more often than this is counted, not listed line by line
-LETTERS = lambda s: re.sub(r'[\W_]+', '', plain(re.sub(r'\{\{note:\w+\}\}', '', s)))
+LETTERS = lambda s: re.sub(r'(?<=\w)-(?=\w)|[\W_]+', lambda m: '-' if m[0] == '-' and m.end() < len(m.string) and m.start() and m.string[m.start() - 1].isalnum() and m.string[m.end()].isalnum() else '', plain(re.sub(r'\{\{note:\w+\}\}', '', s)))
 
 def snippets(old, new, pad=3):
     """Only the words that differ, with a few words around them."""
@@ -33,9 +33,10 @@ def report(source, edits):
 
 if __name__ == '__main__':
     w, d, o = report(load(sys.argv[1]), load_edits(*sys.argv[3:]))
-    L = ['# Changes to the text', '', f'## Letters and digits changed ({len(w)})', '']
+    L = ['# Changes to the text', '', f'## Letters, digits and hyphens inside words changed ({len(w)})', '']
     pair = Counter(x[-1] for x in w); often = {k for k, n in pair.items() if n > MANY}
-    L += [f'- {pair[k]} × {k}' for k in sorted(often)]
+    for k in sorted(often):
+        L += [f'- {pair[k]} × {k}: ' + '; '.join(f'{x} → {y}' + (f' ({n})' if n > 1 else '') for (x, y), n in Counter((x[2].strip('.,:;!?…”„—– '), x[3].strip('.,:;!?…”„—– ')) for x in w if x[-1] == k).items())]
     L += [f'- `{i}` …{a} **{x or "∅"}** → **{y or "∅"}** {z}…  ({r})' for i, a, x, y, z, r in w if r not in often]
     kind = lambda r: re.sub(r'\s*\(?b\d+\S*', '', r); why = Counter(kind(r) for *_, r in d)
     L += ['', f'## Paragraphs left out ({len(d)})', ''] + [f'- {n} × {k}' for k, n in why.items() if n > MANY]

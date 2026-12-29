@@ -6,7 +6,7 @@ IDs are assigned once and never renumbered, so logged edits stay valid.
 import json, re, html
 from dataclasses import dataclass, asdict, replace
 
-TYPES = ('front', 'chapter', 'para', 'break', 'note', 'junk')
+TYPES = ('front', 'dedication', 'chapter', 'para', 'break', 'note', 'junk')
 
 @dataclass(frozen=True)
 class Block:

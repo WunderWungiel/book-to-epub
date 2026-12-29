@@ -8,7 +8,7 @@ from extract import extract
 
 def triage(path):
     pages = None
-    if not str(path).lower().endswith('.epub'):
+    if str(path).lower().endswith('.pdf'):
         info = subprocess.run(['pdfinfo', str(path)], capture_output=True, text=True, check=True).stdout
         pages = int(re.search(r'Pages:\s+(\d+)', info)[1])
     texts = [plain(b.text) for b in extract(path)]

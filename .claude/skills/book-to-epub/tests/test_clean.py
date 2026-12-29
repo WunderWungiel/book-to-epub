@@ -84,4 +84,25 @@ class T(unittest.TestCase):
         self.assertEqual([b.text for b in out if b.type == 'chapter'], ['1. Poranek', '2. Noc', 'Epilog'])
         self.assertTrue(any('Spis treści' in x for x in r)); self.assertEqual(out[-1].type, 'para')
 
+class SecondBatch(unittest.TestCase):
+    def go(self, *texts):
+        b = [Block(f'b{i:05d}', 'para', t, 'x') for i, t in enumerate(texts, 1)]; e, r = clean(b); return apply(b, e), r
+    def test_numbered_notes_at_the_chapter_end_are_linked(self):
+        b, r = self.go('Golem był androidem1 skonstruowanym przez Felixa.', '— Odezwał się Angus2.', '1.', 'Android – maszyna. [wróć]', '2. Angus i William – Szkot i Anglik. [wróć]')
+        self.assertEqual([x.type for x in b], ['para', 'para', 'junk', 'note', 'note'])
+        self.assertEqual([x.text for x in b if x.type != 'junk'], ['Golem był androidem{{note:b00004}} skonstruowanym przez Felixa.', '— Odezwał się Angus{{note:b00005}}.', 'Android – maszyna.', 'Angus i William – Szkot i Anglik.'])
+        self.assertFalse([x for x in r if 'marker' in x])
+    def test_short_word_or_quote_before_a_known_note_number(self):
+        b, r = self.go('— Tak, sir1 — odparł.', 'Napis „Way out”2 migał.', '1. Sir – tytuł. [wróć]', '2. Way out – wyjście. [wróć]')
+        self.assertEqual([x.text for x in b][:2], ['— Tak, sir{{note:b00003}} — odparł.', 'Napis „Way out”{{note:b00004}} migał.'])
+    def test_marker_without_a_note_is_reported(self):
+        b, r = self.go('Golem był androidem1 i miał pliki mp3.'); self.assertEqual(b[0].text, 'Golem był androidem1 i miał pliki mp3.')
+        self.assertEqual([x for x in r if 'androidem1' in x], ['b00001: digit stuck to a word, perhaps a footnote marker: androidem1'])
+    def test_epilog_in_the_printed_contents_is_not_a_chapter(self):
+        b, r = self.go('Spis treści', '1. Raz', '2. Dwa', 'Epilog', '1. Raz', 'Tu zaczyna się pierwszy rozdział tej książki.', '2. Dwa', 'Tu zaczyna się drugi rozdział tej książki.', 'Epilog', 'Koniec.')
+        self.assertEqual([x.id for x in b if x.type == 'chapter'], ['b00005', 'b00007', 'b00009'])
+    def test_dedication_is_not_joined_to_the_title(self):
+        b, r = self.go('Felix i Gang Niewidzialnych Ludzi', 'dla Jasia', 'Przez szklane drzwi banku wyszedł ostatni klient, a znudzony strażnik zamknął drzwi na klucz i ziewnął.')
+        self.assertEqual(len(b), 3)
+
 if __name__ == '__main__': unittest.main()

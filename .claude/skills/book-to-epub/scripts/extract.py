@@ -1,4 +1,4 @@
-"""Turn an EPUB or a text-layer PDF into raw paragraph blocks.
+"""Turn an EPUB, a text-layer PDF or a .txt (one paragraph per line, <i> allowed) into raw paragraph blocks.
 Usage: python3 -I extract.py SOURCE OUT.jsonl"""
 import html, posixpath, re, subprocess, sys, tempfile, zipfile
 from pathlib import Path
@@ -6,7 +6,7 @@ from urllib.parse import unquote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lxml import etree
 from lxml import html as LH
-from blocks import Block, save
+from blocks import Block, plain, save
 
 BLOCKISH = {'p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'td', 'section',
             'article', 'ul', 'ol', 'table', 'tr', 'tbody', 'body', 'dd', 'dt', 'dl', 'pre', 'header', 'footer', 'aside'}
@@ -72,13 +72,19 @@ def pdf_lines(path):
         yield from rows
 
 def paragraphs_from_lines(lines):
-    """A paragraph starts at an indent, a leading dash, or after a short line.
+    """A paragraph starts at an indent, a leading dash, a wider gap, or when its first word would have fitted on the line before.
     Consecutive centred bold lines form one heading."""
     from collections import Counter
     lines = list(lines)
     if not lines: return []
     margin = Counter(l['left'] for l in lines).most_common(1)[0][0]
-    right = Counter(l['left'] + l['width'] for l in lines).most_common(1)[0][0]
+    ends = sorted(l['left'] + l['width'] for l in lines); right = ends[int(len(ends) * .98)]
+    gaps = Counter(b['top'] - a['top'] for a, b in zip(lines, lines[1:]) if 'top' in a and 'top' in b and a['page'] == b['page'] and b['top'] > a['top'])
+    common = [g for g, n in gaps.items() if n >= sum(gaps.values()) * .1]; gap = min(common) if common else None
+    spaced = bool(gap) and sum(n for g, n in gaps.items() if g > gap * 1.25) >= sum(gaps.values()) * .2   # paragraphs are set apart by space
+    def fits(a, l):   # would the start of l have fitted at the end of a? One-letter words stay with the next word.
+        t = plain(l['text']).strip(); word = re.match(r'(?:\S )*\S*', t)[0]
+        return a['left'] + a['width'] + l['width'] / max(len(t), 1) * (len(word) + 2.5) < right
     out, prev = [], None
     for l in lines:
         centred = l['left'] > margin + 60
@@ -86,16 +92,23 @@ def paragraphs_from_lines(lines):
         else:
             pc = prev['left'] > margin + 60
             if centred or pc: new = not (centred and pc and l['bold'] and prev['bold'])
+            elif spaced and prev['page'] == l['page']:
+                new = l['top'] - prev['top'] > gap * 1.25 or l['bold'] != prev['bold']
             else:
                 new = (l['text'][:1].isspace() or l['left'] > margin + 5 or l['bold'] != prev['bold']
                        or bool(re.match(r'\s*[-–—]\s', l['text']))
-                       or prev['left'] + prev['width'] < right - (right - margin) * .15)
+                       or fits(prev, l) or bool(gap and prev['page'] == l['page'] and l['top'] - prev['top'] > gap * 1.25))
         if new: out.append([l['text'], f"p{l['page']}"])
         else: out[-1][0] += ' ' + l['text']
         prev = l
     return [(tidy(t), s) for t, s in out if tidy(t)]
 
+def from_text(path):
+    for n, l in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
+        if l.strip(): yield tidy(re.sub(r'&lt;(/?i)&gt;', r'<\1>', html.escape(l, quote=False))), f'line {n}'
+
 def extract(path):
+    if str(path).lower().endswith('.txt'): return [Block(f'b{n:05d}', 'para', t, s) for n, (t, s) in enumerate(from_text(path), 1)]
     pairs = from_epub(path) if str(path).lower().endswith('.epub') else paragraphs_from_lines(pdf_lines(path))
     return [Block(f'b{n:05d}', 'para', t, s) for n, (t, s) in enumerate(pairs, 1)]
 

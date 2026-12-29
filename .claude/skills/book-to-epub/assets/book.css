@@ -26,3 +26,5 @@ nav ol { list-style: none; margin: 0; padding: 0; text-align: left; }
 nav li { margin: .35em 0; }
 nav a { text-decoration: none; }
 nav h1 { margin: 6% 0 1.2em; }
+.dedication { margin-top: 30%; text-align: center; }
+.dedication p { text-indent: 0; }
