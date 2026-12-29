@@ -1,0 +1,8 @@
+work/
+Gotowe/
+.tools/
+.superpowers/
+__pycache__/
+*.epub
+*.pdf
+/Books/
