@@ -1,0 +1,27 @@
+/* No colours and no body font size: the reader's own settings and dark mode must keep working. */
+body { margin: 0 4%; font-family: serif; line-height: 1.35; text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
+p { margin: 0; text-indent: 1.4em; widows: 2; orphans: 2; }
+h1 { margin: 18% 0 2em; font-size: 1.5em; line-height: 1.25; font-weight: bold; text-align: center; text-indent: 0; -webkit-hyphens: none; hyphens: none; page-break-after: avoid; break-after: avoid; }
+h1 .num { display: block; margin-bottom: .5em; font-size: .8em; font-weight: normal; }
+p.first { text-indent: 0; }
+p.break { margin: 1.4em 0; text-indent: 0; text-align: center; letter-spacing: .5em; page-break-after: avoid; break-after: avoid; }
+a.ref { font-size: .75em; line-height: 0; vertical-align: super; text-decoration: none; }
+.notes { margin-top: 2.5em; border-top: 1px solid; padding-top: .8em; font-size: .85em; }
+.notes p { margin-bottom: .5em; text-indent: 0; }
+.notes a { text-decoration: none; }
+.cover { margin: 0; padding: 0; text-align: center; }
+.cover img { max-width: 100%; max-height: 100vh; height: auto; }
+.plate { margin: 0; text-align: center; }
+.plate img { max-width: 100%; max-height: 98vh; }
+.titlepage { text-align: center; -webkit-hyphens: none; hyphens: none; }
+.titlepage p { text-indent: 0; }
+.titlepage .author { margin-top: 18%; font-size: 1.3em; }
+.titlepage .title { margin-top: 1.6em; font-size: 1.9em; line-height: 1.2; font-weight: bold; }
+.titlepage .subtitle { margin-top: .5em; font-size: 1.35em; line-height: 1.25; }
+.titlepage .publisher { margin-top: 5em; }
+.imprint { margin-top: 20%; font-size: .85em; text-align: left; -webkit-hyphens: none; hyphens: none; }
+.imprint p { margin-bottom: .7em; text-indent: 0; }
+.series p { margin-bottom: .4em; text-indent: 0; text-align: left; }
+nav ol { list-style: none; margin: 0; padding: 0; text-align: left; }
+nav li { margin: .5em 0; }
+nav a { text-decoration: none; }

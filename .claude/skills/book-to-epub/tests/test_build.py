@@ -1,0 +1,61 @@
+import json, re, unittest, zipfile
+import helpers
+from blocks import Block
+from edits import Edit, apply, save_edits
+from build import build, MetaError
+from verify import verify
+from lxml import etree
+
+SRC = [Block('b00001', 'para', '1. Poranek', 'x'), Block('b00002', 'para', 'Ala* ma <i>kota</i> &amp; psa &lt;3.', 'x'),
+       Block('b00003', 'para', 'kot - zwierzę', 'x'), Block('b00004', 'para', '* * *', 'x'), Block('b00005', 'para', 'Dalej.', 'x'),
+       Block('b00006', 'para', '7', 'x'), Block('b00007', 'para', 'Epilog', 'x'), Block('b00008', 'para', 'Koniec.', 'x')]
+LEDGER = [Edit('set_type', 'b00001', 'para', 'chapter'), Edit('set_type', 'b00003', 'para', 'note'), Edit('link_note', 'b00002', '*', '{{note:b00003}}'),
+          Edit('set_type', 'b00004', 'para', 'break'), Edit('set_type', 'b00006', 'para', 'junk'), Edit('set_type', 'b00007', 'para', 'chapter')]
+META = {'title': {'value': 'A & B <x>', 'source': 'okładka'}, 'author': {'value': 'Jan "J" Kot', 'source': 'okładka'},
+        'language': {'value': 'pl', 'source': 'tekst'}, 'isbn': {'value': '83-921466-2-X', 'label': 'ISBN (wydanie pierwsze)', 'source': 'http://x'}}
+
+class T(unittest.TestCase):
+    def setUp(self):
+        from PIL import Image
+        self.d = helpers.tmp(); self.cover = self.d / 'c.jpg'; Image.new('RGB', (600, 900), 'navy').save(self.cover)
+        self.out = self.d / 'o.epub'; self.blocks = apply(SRC, LEDGER)
+    def make(self, meta=META): build(self.blocks, meta, self.cover, self.out); return zipfile.ZipFile(self.out)
+
+    def test_contents(self):
+        z = self.make(); names = z.namelist()
+        self.assertEqual(names[0], 'mimetype'); self.assertEqual(z.getinfo('mimetype').compress_type, 0)
+        for n in ('cover.xhtml', 'title.xhtml', 'copyright.xhtml', 'nav.xhtml', 'toc.ncx', 'ch01.xhtml', 'ch02.xhtml', 'images/cover.jpg'):
+            self.assertIn('OEBPS/' + n, names)
+        for n in names:
+            if n.endswith(('.xhtml', '.opf', '.ncx', '.xml')): etree.fromstring(z.read(n))
+        ch = z.read('OEBPS/ch01.xhtml').decode()
+        self.assertIn('Poranek', ch); self.assertIn('<i>kota</i> &amp; psa &lt;3.', ch); self.assertIn('class="break"', ch)
+        self.assertNotIn('>7<', ch); self.assertIn('xml:lang="pl"', ch)
+        self.assertIn('A &amp; B &lt;x&gt;', z.read('OEBPS/title.xhtml').decode())
+        self.assertIn('ISBN (wydanie pierwsze)', z.read('OEBPS/copyright.xhtml').decode())
+
+    def test_note_links_work_both_ways(self):
+        z = self.make(); ids, hrefs = set(), []
+        for n in z.namelist():
+            if n.endswith('.xhtml'):
+                t = z.read(n).decode(); f = n.split('/')[-1]
+                ids |= {f'{f}#{i}' for i in re.findall(r' id="([^"]+)"', t)}
+                hrefs += [h if not h.startswith('#') else f + h for h in re.findall(r'href="([^"]*#[^"]+)"', t)]
+        self.assertGreaterEqual(len(hrefs), 2)
+        for h in hrefs: self.assertIn(h, ids)
+
+    def test_unsourced_metadata_is_refused(self):
+        with self.assertRaises(MetaError): self.make({**META, 'editor': {'value': 'Ktoś'}})
+
+    def test_verify_notices_one_letter(self):
+        self.make(); self.assertEqual(verify(SRC, LEDGER, self.out), [])
+        bad = self.d / 'bad.epub'
+        with zipfile.ZipFile(self.out) as a, zipfile.ZipFile(bad, 'w') as b:
+            for i in a.infolist(): b.writestr(i, a.read(i).replace('Dalej.'.encode(), 'Dolej.'.encode()))
+        r = verify(SRC, LEDGER, bad); self.assertEqual(len(r), 1); self.assertIn('b00005', r[0])
+
+    def test_unlinked_note_is_reported(self):
+        led = [e for e in LEDGER if e.op != 'link_note']; self.blocks = apply(SRC, led); self.make()
+        self.assertTrue(any('b00003' in x for x in verify(SRC, led, self.out)))
+
+if __name__ == '__main__': unittest.main()

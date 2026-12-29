@@ -4,6 +4,7 @@ extracted source must reproduce the finished text exactly.
   replace     old must occur exactly once in the block; becomes new
   merge_next  drop trailing `old`, append `new` as the joiner, then the next running-text block
   set_type    old type -> new type
+  break_after put a scene break after this block; its id is this id + "x"
   link_note   like replace: old is the marker, new is {{note:ID}}
 
 Usage: python3 -I edits.py apply SOURCE.jsonl OUT.jsonl LEDGER.jsonl...
@@ -12,7 +13,7 @@ import json, re, sys
 from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blocks import TYPES, load, save
+from blocks import TYPES, Block, load, save
 
 class EditError(ValueError): pass
 
@@ -54,6 +55,9 @@ class State:
         elif e.op == 'set_type':
             if b.type != e.old or e.new not in TYPES: raise EditError(f'block is {b.type}: {e}')
             self.blocks[i] = replace(b, type=e.new); return
+        elif e.op == 'break_after':
+            if b.id + 'x' in self.at: raise EditError(f'there is already a break: {e}')
+            self.blocks.insert(i + 1, Block(b.id + 'x', 'break', '* * *', b.src)); self._reindex(); return
         else: raise EditError(f'unknown op: {e}')
         if not well_formed(t): raise EditError(f'broken markup: {e}')
         self.blocks[i] = replace(b, text=t)

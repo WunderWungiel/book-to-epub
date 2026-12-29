@@ -16,6 +16,10 @@ class T(unittest.TestCase):
     def test_broken_markup_is_rejected(self):
         for new in ['<b>x</b>', '<i>x', 'a & b', '</i>x<i>']:
             with self.assertRaises(EditError): apply(B, [Edit('replace', 'b1', 'ala', new)])
+    def test_break_after(self):
+        out = apply(B, [Edit('break_after', 'b1', '', '')])
+        self.assertEqual([(b.id, b.type) for b in out[:2]], [('b1', 'para'), ('b1x', 'break')])
+        with self.assertRaises(EditError): apply(B, [Edit('break_after', 'b1', '', '')] * 2)
     def test_substitute_whole_words_only(self):
         from edits import substitute
         bs = [Block('b1', 'para', 'Felbc i Felbca, Felbc. Felbcowy', 'x'), Block('b2', 'junk', 'Felbc', 'x'), Block('b3', 'para', 'nic', 'x')]
