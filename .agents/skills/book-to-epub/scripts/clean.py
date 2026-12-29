@@ -84,6 +84,8 @@ def clean(blocks, witness=()):
     def cur(id): return s.blocks[s.at[id]]
     ids = [b.id for b in blocks]
 
+    styles = {b.text[0] for b in blocks if re.match(r'^[–—]\s', b.text)}
+    dialogue = next(iter(styles)) if len(styles) == 1 else None
     pages = page_numbers(blocks)
     for id in sorted(pages): do('set_type', id, 'para', 'junk', 'page number')
     for kept, dropped, diff in repeated_pages(blocks, pages):
@@ -166,7 +168,13 @@ def clean(blocks, witness=()):
             if r is None: report.append(f'{id}: hyphen? {m[0]}')
             return m[0].replace('-', '') if r else m[0]
         n = HYPH.sub(fix, t)
-        n = re.sub(r'^[-–] ?(?=[^\W\d_]|[„(.])', '— ', n); n = re.sub(r'(?<=\S) - ', ' — ' if re.match('[-–]', t) else ' – ', n)  # "—" is speech, "–" is narration
+        if re.match(r'^- ?(?=[^\W\d_]|[„(.])', n):
+            if dialogue:
+                n = dialogue + ' ' + n[1:].lstrip().replace(' - ', f' {dialogue} ')
+            else:
+                report.append(f'{id}: check dialogue dash: {n[:90]}')
+        else:
+            n = re.sub(r'(?<=\S) - ', ' – ', n)
         n = re.sub(r'„([^„”"]*)"', r'„\1”', n)
         if n != t: do('replace', id, t, n, 'split words, dashes, quotation marks')
         if '"' in n or n.count('„') != n.count('”'): report.append(f'{id}: unpaired quotation mark: {n[:90]}')

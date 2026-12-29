@@ -1,7 +1,7 @@
 # Proofreading instructions for agents
 
 The lead gives each agent: its role, the packet path, the book path (`BOOK`), the output path
-and the scripts folder (`S`). Agents write only their own output file.
+and the scripts folder (`S`). The lead specifies the user's report language. Write reasons in that language. Agents write only their own output file.
 
 ## What everyone needs to know
 The text is a printed book that was scanned and read by OCR. The goal is the text **as the

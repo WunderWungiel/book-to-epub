@@ -87,6 +87,15 @@ class T(unittest.TestCase):
         self.assertEqual([b.type for b in out], ['para', 'note', 'break', 'para'])
         self.assertTrue(any('b00004' in x and 'marker' in x for x in r)); self.assertIn('Picasso*', out[3].text)
 
+    def test_preserve_dialogue_style(self):
+        out, _ = run('– Chodź – powiedział.', '- Tak - odparł.')
+        self.assertEqual([b.text for b in out], ['– Chodź – powiedział.', '– Tak – odparł.'])
+
+    def test_uncertain_dialogue_is_flagged(self):
+        out, flags = run('- Tak - odparł.')
+        self.assertEqual(out[0].text, '- Tak - odparł.')
+        self.assertTrue(any('dash' in f for f in flags))
+
     def test_typography(self):
         out, _ = run('- Czytał „Timesa" - powiedział.', '— Dobrze.')
         self.assertEqual(out[0].text, '— Czytał „Timesa” — powiedział.')

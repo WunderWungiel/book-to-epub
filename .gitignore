@@ -6,3 +6,5 @@ __pycache__/
 *.epub
 *.pdf
 /Books/
+
+/.agents/skills/book-to-epub/evals/*/files/

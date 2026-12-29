@@ -4,8 +4,7 @@ Use this route only for pages with no usable text layer. Try extraction first. K
 Create `pages/` and render the image pages with `pdftoppm -r 200 -gray -png BOOK.pdf pages/p` (about 1,600 to 2,000 pixels high is enough).
 
 ## Route A: agents read the pages
-Use a model that can read images. It costs agent runs, so give
-the user an estimate first (about 10 pages for each run, and two runs for each page).
+Follow the model and quota approval rules in SKILL.md before starting. Estimate two independent runs per batch of up to ten pages, plus proofreading separately.
 1. One agent transcribes pages N to M into plain text, exactly as printed. One paragraph per line and an
    empty line between paragraphs; keep `<i>…</i>`, line-end hyphens joined, page numbers left out, `* * *`
    for a scene break, `[?]` for anything unreadable. If a paragraph runs over the page edge, join it.
@@ -24,7 +23,7 @@ on five clean pages a single reading had every word right; poor scans will do wo
 without its note as `¹ ² ³`. Say in the message that the excerpt starts or stops in the middle.
 
 ## Route B: OCR
-- **Tesseract** needs the language data for the book (`tesseract --list-langs`; Polish is `pol`). Its text
+- **Tesseract** needs the language data for the book (`tesseract --list-langs`; Polish is `pol`). If the project contains `.tools/tessdata/pol.traineddata`, use `tesseract --tessdata-dir "$PROJECT/.tools/tessdata" PAGE.png stdout -l pol` with PROJECT set to the absolute repository root. Its text
   has the usual OCR errors, so treat it as `ocr_text`.
 - [PDF Craft](https://github.com/oomol-lab/pdf-craft) can export Markdown or EPUB. Use the
   [installation guide](https://github.com/oomol-lab/pdf-craft#installation) for the current requirements.

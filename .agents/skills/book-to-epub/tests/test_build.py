@@ -26,6 +26,23 @@ class T(unittest.TestCase):
         self.out = self.d / 'o.epub'; self.blocks = apply(SRC, LEDGER)
     def make(self, meta=META): build(self.blocks, meta, self.cover, self.out); return zipfile.ZipFile(self.out)
 
+    def test_regional_polish(self):
+        with self.make({**META, 'language': {'value': 'pl-PL', 'source': 'text'}}) as z:
+            nav = z.read('OEBPS/nav.xhtml').decode()
+            self.assertIn('Spis treści', nav)
+            self.assertIn('xml:lang="pl-PL"', nav)
+
+    def test_unlogged_chapter_text(self):
+        bad = self.d / 'extra.epub'
+        for extra in (b'<p><span>Extra</span></p>', b'<div>Extra</div>', b'Extra'):
+            with self.make() as a, zipfile.ZipFile(bad, 'w') as b:
+                for i in a.infolist():
+                    data = a.read(i)
+                    if i.filename == 'OEBPS/ch01.xhtml':
+                        data = data.replace(b'</body>', extra + b'</body>')
+                    b.writestr(i, data)
+            self.assertTrue(verify(SRC, LEDGER, bad), extra)
+
     def test_contents(self):
         z = self.make(); names = z.namelist()
         self.assertEqual(names[0], 'mimetype'); self.assertEqual(z.getinfo('mimetype').compress_type, 0)

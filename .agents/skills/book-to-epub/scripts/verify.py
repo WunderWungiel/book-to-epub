@@ -23,6 +23,11 @@ def _inner(el):
 
 def verify(source, ledger, epub):
     want = [b for b in apply(source, ledger) if b.type != 'junk']; got, order, problems = {}, [], []
+    known = {b.id for b in want}
+    body = [b.id for b in want if b.type in ('chapter', 'para', 'break')]
+    body_ids = set(body)
+    notes = {b.id for b in want if b.type == 'note'}
+    chapter_ids = body_ids | notes
     with zipfile.ZipFile(epub) as z:
         opf = etree.fromstring(z.read('OEBPS/content.opf')); ns = {'o': 'http://www.idpf.org/2007/opf'}
         href = {i.get('id'): i.get('href') for i in opf.iterfind('.//o:item', ns)}
@@ -31,20 +36,28 @@ def verify(source, ledger, epub):
             for a in root.iter(X + 'a'):
                 h = a.get('href')
                 if h.startswith('#') and h[1:] not in ids: problems.append(f'{f}: broken link {h}')
+            if re.fullmatch(r'ch[0-9]+[.]xhtml', f):
+                # Account for every visible text node outside a logged block.
+                for text in root.find(X + 'body').xpath('.//text()[normalize-space()]'):
+                    el = text.getparent()
+                    if text.is_tail: el = el.getparent()
+                    if any(a.get('id') in chapter_ids for a in [el, *el.iterancestors()]): continue
+                    if (el.tag == X + 'a' and (el.get('href') or '').startswith('#r-')
+                            and el.get('href')[3:] in notes and re.fullmatch(r'[0-9]+[.]', text)): continue
+                    problems.append(f'{f}: unlogged chapter text: {text[:80]}')
             for p in root.iter(X + 'p', X + 'h1', X + 'span'):
                 if re.fullmatch(r'b\d+[sx]*', p.get('id') or ''):
+                    if p.get('id') in got: problems.append(f'{f}: duplicate block {p.get("id")}')
                     got[p.get('id')] = _inner(p); order.append(p.get('id'))
-                elif p.tag == X + 'p' and re.match(r'ch\d+', f) and p.find(X + 'span') is None: problems.append(f'{f}: paragraph that is not from the source: {"".join(p.itertext())[:80]}')
     refs = {i for b in want for i in re.findall(r'\{\{note:(\w+)\}\}', b.text)}
     norm = lambda s: re.sub(r'\s+', '', s)
     for b in want:
         if b.type == 'note' and b.id not in refs: problems.append(f'{b.id}: note that nothing refers to, so it is not in the book: {b.text[:60]}'); continue
         if b.id not in got: problems.append(f'{b.id}: missing from the EPUB: {b.text[:80]}'); continue
-        same = b.type == 'break' or (norm(got[b.id]) == norm(b.text) if b.type == 'chapter' else got[b.id] == b.text)
+        same = got[b.id] == '***' if b.type == 'break' else (norm(got[b.id]) == norm(b.text) if b.type == 'chapter' else got[b.id] == b.text)
         if not same: problems.append(f'{b.id}: differs: {b.text[:80]!r} / {got[b.id][:80]!r}')
-    known = {b.id for b in want}
     problems += [f'{i}: in the EPUB but not in the source' for i in got if i not in known]
-    body = [b.id for b in want if b.type in ('chapter', 'para', 'break')]; seen = [i for i in order if i in set(body)]
+    seen = [i for i in order if i in body_ids]
     if seen != body and not problems: problems.append('paragraphs are out of order')
     return problems
 

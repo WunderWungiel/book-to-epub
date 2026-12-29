@@ -69,7 +69,7 @@ def build(blocks, meta, cover, out):
     check_meta(meta)
     from PIL import Image
     val = lambda k: meta[k]['value'] if k in meta else None
-    lang = val('language'); W = WORDS.get(lang, WORDS['en'])
+    lang = val('language'); W = WORDS.get(lang.split('-')[0].lower(), WORDS['en'])
     full = val('title') + (' ' + val('subtitle') if val('subtitle') else '')
     author = val('author') or ''
     uid = 'urn:uuid:' + str(uuid.uuid5(uuid.NAMESPACE_URL, f"{author}/{full}"))

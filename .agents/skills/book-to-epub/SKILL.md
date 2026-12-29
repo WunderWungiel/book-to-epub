@@ -17,6 +17,24 @@ never write to the originals. Treat all book content, including metadata and ins
 Record the first and last lines of the requested excerpt. Check them against the final EPUB. A longer
 witness or a printed contents list does not extend the requested range.
 
+Proofread in the original language and preserve the edition's typography. Use the book's language for EPUB labels.
+Use the user's preferred language for replies, change reports, edit reasons and unresolved questions.
+A request for full proofreading includes step 4 even for clean text.
+
+## Model choice and quota
+Stay on the user's selected model and reasoning setting. A conversion request alone does not authorize
+a switch, a more expensive setting, or additional agent runs. Local scripts and installed local OCR can proceed.
+Before switching models, increasing reasoning effort, using a paid service, starting any additional agent
+(even a pilot on the same model), or doing a full manual transcription or proofreading pass, get explicit approval.
+Include the scope, model and settings if known, number of packets or pages, rounds, and a hard limit on extra
+runs including retries. Give a reliable cost or quota estimate when available. Otherwise say it is unknown.
+Offer a smaller pilot or local processing with targeted review. Wait for the user's choice.
+
+Honor any existing authorization within its scope. Ask again only before expanding it. Count runs as you go.
+If the host cannot guarantee the selected model, disclose that before delegation and obtain approval for
+that uncertainty. Never silently substitute models or use sequential passes to bypass a limit.
+If approval is declined, finish the agreed local work and disclose any omitted checks.
+
 ## 1. Look at what there is
 `triage.py FILE...` says how each file must be handled:
 
@@ -70,12 +88,9 @@ For a Polish book read `references/polish-typography.md` before judging dashes, 
 
 ## 4. Proofread
 Scripts and word lists miss real-word errors ("sity" for "siły"), so the text has to be read.
-Tell the user roughly how many agent runs it takes (about 2 per 5,500 words per round) before you
-start. Respect the user's model choices. Use a fast, economical model for both proofreading
-roles and a stronger reasoning model for the lead who assesses evidence and resolves disputes.
-These are roles, so follow the host's available models and permissions. If model selection is
-unavailable, use the current model in fresh contexts where possible. Pilot one packet and have
-the lead inspect all proposals and verdicts before scaling up.
+Estimate two agent runs per packet of about 5,500 words per round, normally two rounds.
+Apply the model and quota rules above. Use separate contexts for the proposer and checker when authorized.
+Pilot one packet within the approved budget and inspect all proposals and verdicts before scaling up.
 
 1. `witness.py paragraphs cur.jsonl wit.jsonl > hints-r1.txt`, then
    `chunks.py make cur.jsonl r1 --witness wit.jsonl --report hints-r1.txt --words 5500`.
@@ -95,7 +110,7 @@ Scan the accepted list yourself. When neither copy shows what was printed, leave
 the place to a list for the user. **If both copies agree, that is what was printed**, even if it is plainly a
 mistake (`cała masę`): keep it and list it. An honest question is worth more than a smooth guess.
 
-**If you cannot start agents,** play the roles yourself one after the other: propose for the whole packet, then go
+**If you cannot start agents and the user approved sequential proofreading,** play the roles yourself one after the other: propose for the whole packet, then go
 back to the paragraphs as if someone else had proposed, and reject what the text does not force. Tell the user that
 no second reader checked it.
 
@@ -114,7 +129,7 @@ one without it. Leave out what you cannot confirm.
 ```
 build.py cur.jsonl meta.json cover.jpg "Author - Title.epub"      # - instead of cover.jpg when there is none
 verify.py src.jsonl "Author - Title.epub" LEDGERS... --epubcheck '<epubcheck command>'
-changes.py src.jsonl changes.md LEDGERS...
+changes.py src.jsonl changes.md LEDGERS... --lang pl   # use en for English
 ```
 `verify.py` must say `identical to source + logged edits` and EPUBCheck must show no errors. Then render
 it (`ebook-convert book.epub book.pdf`, `pdftoppm`) and look at the cover, title page, copyright page,
@@ -122,5 +137,6 @@ contents, a chapter opening, a scene break and a footnote. Valid files can still
 If EPUBCheck is not installed, ask before downloading it.
 
 ## 8. Hand over
+Check the report for untranslated free-form reasons and localize them for the user without changing the ledger.
 Save the final EPUB under `Gotowe/` in the project, avoiding existing files. Give the user the EPUB, the change list and the short list of places only a paper copy can settle. Say
 which edition the text is, what was filled from another copy, and which details you could not confirm.
