@@ -33,8 +33,8 @@ books, repeatably. First book: *Felix, Net i Nika oraz Teoretycznie Możliwa Kat
 1. Triage: good text / bad OCR / pure scan; look for better copies of the same book.
 2. Extract to one structured intermediate text; identify chapters, notes, breaks, junk.
 3. Scripts repair mechanical damage (page numbers, split words, broken paragraphs).
-4. Cheaper model proposes fixes by chunk, as discrete edits, never as rewritten text.
-5. Stronger model independently checks each edit; disputes get a final check;
+4. Sonnet proposes fixes by chunk, as discrete edits, never as rewritten text.
+5. A separate Sonnet agent independently checks each edit; disputes get a final check;
    what is still unclear goes to the user.
 6. Build the EPUB, validate it, render pages and look at them.
 7. Verify: source text + logged changes == EPUB text, exactly.
