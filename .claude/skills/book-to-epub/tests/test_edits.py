@@ -1,0 +1,22 @@
+import unittest
+import helpers
+from blocks import Block
+from edits import Edit, EditError, apply, load_edits, save_edits
+
+B = [Block('b1', 'para', 'ala ma kota i kota', 'x'), Block('b2', 'junk', '7', 'x'), Block('b3', 'para', 'oraz psa', 'x')]
+class T(unittest.TestCase):
+    def test_missing_duplicate_and_unknown_are_rejected(self):
+        for e in [Edit('replace', 'b1', 'psa', 'x'), Edit('replace', 'b1', 'kota', 'x'), Edit('replace', 'b9', 'a', 'x'),
+                  Edit('replace', 'b1', '', 'x'), Edit('zmyślone', 'b1', '', ''), Edit('merge_next', 'b3', '', ' '), Edit('set_type', 'b1', 'note', 'junk')]:
+            with self.assertRaises(EditError): apply(B, [e])
+    def test_merge_skips_junk_and_input_is_unchanged(self):
+        out = apply(B, [Edit('merge_next', 'b1', '', ' ')])
+        self.assertEqual([b.text for b in out], ['ala ma kota i kota oraz psa', '7'])
+        self.assertEqual(len(B), 3); self.assertEqual(out, apply(B, [Edit('merge_next', 'b1', '', ' ')]))
+    def test_broken_markup_is_rejected(self):
+        for new in ['<b>x</b>', '<i>x', 'a & b', '</i>x<i>']:
+            with self.assertRaises(EditError): apply(B, [Edit('replace', 'b1', 'ala', new)])
+    def test_save_load(self):
+        p = helpers.tmp() / 'e.jsonl'; e = [Edit('replace', 'b1', 'ala', 'Ala', 'literówka', 'ja')]
+        save_edits(p, e); self.assertEqual(load_edits(p), e)
+if __name__ == '__main__': unittest.main()

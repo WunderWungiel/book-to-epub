@@ -1,0 +1,79 @@
+"""The change ledger. Every change to a book is one Edit; replaying them on the
+extracted source must reproduce the finished text exactly.
+
+  replace     old must occur exactly once in the block; becomes new
+  merge_next  drop trailing `old`, append `new` as the joiner, then the next running-text block
+  set_type    old type -> new type
+  link_note   like replace: old is the marker, new is {{note:ID}}
+
+Usage: python3 -I edits.py apply SOURCE.jsonl OUT.jsonl LEDGER.jsonl..."""
+import json, re, sys
+from dataclasses import dataclass, asdict, replace
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blocks import TYPES, load, save
+
+class EditError(ValueError): pass
+
+@dataclass(frozen=True)
+class Edit:
+    op: str
+    id: str
+    old: str
+    new: str
+    reason: str = ''
+    by: str = ''
+
+def well_formed(t):
+    bare = re.sub(r'<i>(?:(?!</?i>).)*</i>', lambda m: m[0][3:-4], t)
+    return not re.search(r'[<>]|&(?!(amp|lt|gt);)', bare)
+
+class State:
+    def __init__(self, blocks):
+        self.blocks = list(blocks)
+        self._reindex()
+    def _reindex(self): self.at = {b.id: i for i, b in enumerate(self.blocks) if b}
+    def next_text(self, i):
+        for j in range(i + 1, len(self.blocks)):
+            b = self.blocks[j]
+            if b is None or b.type in ('junk', 'note'): continue
+            return j if b.type == 'para' else None
+        return None
+    def apply(self, e):
+        if e.id not in self.at: raise EditError(f'no such block: {e}')
+        i = self.at[e.id]; b = self.blocks[i]
+        if e.op in ('replace', 'link_note'):
+            n = b.text.count(e.old) if e.old else 0
+            if n != 1: raise EditError(f'old text occurs {n} times: {e}')
+            t = b.text.replace(e.old, e.new)
+        elif e.op == 'merge_next':
+            j = self.next_text(i)
+            if j is None or not b.text.endswith(e.old): raise EditError(f'cannot merge: {e}')
+            t = b.text[:len(b.text) - len(e.old)] + e.new + self.blocks[j].text
+        elif e.op == 'set_type':
+            if b.type != e.old or e.new not in TYPES: raise EditError(f'block is {b.type}: {e}')
+            self.blocks[i] = replace(b, type=e.new); return
+        else: raise EditError(f'unknown op: {e}')
+        if not well_formed(t): raise EditError(f'broken markup: {e}')
+        self.blocks[i] = replace(b, text=t)
+        if e.op == 'merge_next':
+            del self.at[self.blocks[j].id]; self.blocks[j] = None
+    def result(self): return [b for b in self.blocks if b]
+
+def apply(blocks, edits):
+    s = State(blocks)
+    for e in edits: s.apply(e)
+    return s.result()
+
+def load_edits(*paths):
+    out = []
+    for p in paths:
+        with open(p, encoding='utf-8') as f: out += [Edit(**json.loads(l)) for l in f if l.strip()]
+    return out
+
+def save_edits(path, edits):
+    with open(path, 'w', encoding='utf-8') as f:
+        for e in edits: f.write(json.dumps(asdict(e), ensure_ascii=False) + '\n')
+
+if __name__ == '__main__':
+    out = apply(load(sys.argv[2]), load_edits(*sys.argv[4:])); save(sys.argv[3], out); print(len(out), 'blocks')
